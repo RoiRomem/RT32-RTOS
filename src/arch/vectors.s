@@ -2,6 +2,9 @@
 .cpu cortex-m4
 .thumb
 
+.extern PendSV_Handler
+.extern SysTick_Handler
+
 .global DefaultHandler
 
 .global vector_table
@@ -29,4 +32,4 @@ vector_table:
 DefaultHandler:
     mrs r0, IPSR
     bkpt #0
-    b.
+    b .
