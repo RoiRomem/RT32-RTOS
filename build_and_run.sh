@@ -2,8 +2,8 @@
 set -e
 
 # Collect all Assembly and C++ source files in current dir
-ASM_SOURCES=$(find . -maxdepth 1 -name "*.s")
-CPP_SOURCES=$(find . -maxdepth 1 -name "*.cpp")
+ASM_SOURCES=$(find src -name "*.s")
+CPP_SOURCES=$(find src -name "*.cpp")
 
 if [ -z "$ASM_SOURCES" ] && [ -z "$CPP_SOURCES" ]; then
     echo "❌ No .s or .cpp files found in current directory!"
