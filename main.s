@@ -8,9 +8,6 @@
 .global SysTick_Handler
 .global vector_table
 
-.extern current_tcb
-.extern get_next_tcb
-.extern main
 
 .section .isr_vector, "a", %progbits
 .align 2
@@ -77,7 +74,9 @@ HardFault_Handler:
 .type PendSV_Handler, %function
 
 PendSV_Handler:
-  cpsid i @ stop interruput
+  bx lr
+  @ for now this is unsused, im pretty sure this will be useful later on so im keeping this commented out
+  /*cpsid i @ stop interruput
   mrs r0, psp @ put process stack pointer in r0 
   cbz r0, restore_context @ this jumps to restore context if we're in boot (psp not initialized)
 
@@ -104,15 +103,16 @@ restore_context:
   
   @ exit interruput mode 
   ldr lr, =0xFFFFFFFD
-  bx lr
+  bx lr */
 
 .align 2 
 .thumb_func
 .type SysTick_Handler, %function
 
 SysTick_Handler:
-  ldr r0, =0xE000ED04 @ ICSR register address
+  /*for now this will do nothing, but the commented code will come in handy in the future*/
+  /* ldr r0, =0xE000ED04 @ ICSR register address
   ldr r1, =(1 << 28) @ PENDSVSET bit mask
-  str r1, [r0] @ Set PendSV to pending
+  str r1, [r0] @ Set PendSV to pending */
   bx lr
 
