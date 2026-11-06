@@ -3,7 +3,7 @@
 
 extern "C"
 {
-    void putc(char c)
+    void debug_putc(char c)
     {
         *(volatile uint32_t *)0x4001100C |= (1 << 13) | (1 << 3);
         *(volatile uint32_t *)0x40011004 = c;
@@ -14,13 +14,13 @@ extern "C"
     int i = 0;
     
     if (val == 0) {
-        putc('0');
+        debug_putc('0');
         return;
     }
     
     // Handle signed negative numbers
     if (!is_unsigned && val < 0) {
-        putc('-');
+        debug_putc('-');
         val = -val;
     }
     
@@ -34,12 +34,12 @@ extern "C"
     
     // Print buffer in reverse order
     while (--i >= 0) {
-        putc(buf[i]);
+        debug_putc(buf[i]);
     }
 }
 
 // Your custom printf entry point
-void printf(const char *fmt, ...) {
+void debug_printf(const char *fmt, ...) {
     va_list args;
     va_start(args, fmt);
 
@@ -49,9 +49,9 @@ void printf(const char *fmt, ...) {
             switch (*fmt) {
                 case 's': { // String
                     char *s = va_arg(args, char *);
-                    if (!s) s = "(null)";
+                    if (!s) s = (char *)"(null)";
                     while (*s) {
-                        putc(*s++);
+                        debug_putc(*s++);
                     }
                     break;
                 }
@@ -72,21 +72,21 @@ void printf(const char *fmt, ...) {
                 }
                 case 'c': { // Single character (promotes to int in varargs)
                     char c = (char)va_arg(args, int);
-                    putc(c);
+                    debug_putc(c);
                     break;
                 }
                 case '%': { // Literal '%'
-                    putc('%');
+                    debug_putc('%');
                     break;
                 }
                 default: { // Fallback for unsupported flags
-                    putc('%');
-                    putc(*fmt);
+                    debug_putc('%');
+                    debug_putc(*fmt);
                     break;
                 }
             }
         } else {
-            putc(*fmt);
+            debug_putc(*fmt);
         }
         fmt++;
     }

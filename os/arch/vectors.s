@@ -33,3 +33,4 @@ DefaultHandler:
     mrs r0, IPSR
     bkpt #0
     b .
+
