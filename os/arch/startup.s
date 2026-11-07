@@ -2,6 +2,8 @@
 .cpu cortex-m4
 .thumb
 
+.global kernel_boot
+
 .global Reset_Handler
 
 /* reset Handler Code */
@@ -37,6 +39,6 @@ zero_bss_init:
     b zero_bss_loop
 
 run_main:
-  bl main
+  bl kernel_boot
 hang:
   b hang               /* infinite loop so CPU doesn't fall into invalid memory */
