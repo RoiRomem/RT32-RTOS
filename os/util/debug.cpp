@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <stdarg.h>
+#include <stdbool.h>
 
 extern "C"
 {
@@ -92,5 +93,43 @@ void debug_printf(const char *fmt, ...) {
     }
 
     va_end(args);
+}
+
+extern uint32_t _sstack;
+extern uint32_t _estack;
+
+void hardfault_print_c(uint32_t *stack_frame) {
+    uint32_t r0  = stack_frame[0];
+    uint32_t r1  = stack_frame[1];
+    uint32_t r2  = stack_frame[2];
+    uint32_t r3  = stack_frame[3];
+    uint32_t r12 = stack_frame[4];
+    uint32_t lr  = stack_frame[5];
+    uint32_t pc  = stack_frame[6];
+    uint32_t psr = stack_frame[7];
+
+    uint32_t cfsr = *(volatile uint32_t *)0xE000ED28;
+    uint32_t hfsr = *(volatile uint32_t *)0xE000ED2C;
+
+    debug_printf("HardFault occurred!\n");
+    debug_printf("R0:   0x%08x\n", r0);
+    debug_printf("R1:   0x%08x\n", r1);
+    debug_printf("R2:   0x%08x\n", r2);
+    debug_printf("R3:   0x%08x\n", r3);
+    debug_printf("R12:  0x%08x\n", r12);
+    debug_printf("LR:   0x%08x\n", lr);
+    debug_printf("PC:   0x%08x\n", pc);
+    debug_printf("PSR:  0x%08x\n", psr);
+    debug_printf("CFSR: 0x%08x\n", cfsr);
+    debug_printf("HFSR: 0x%08x\n", hfsr);
+}
+
+/* Call this periodically in your main loop to check for stack overflow */
+bool check_stack_overflow(void) {
+    if (_sstack != 0xDEADBEEF) {
+        debug_printf("WARNING: Stack overflow detected!\n");
+        return true;
+    }
+    return false;
 }
 }
