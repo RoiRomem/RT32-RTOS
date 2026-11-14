@@ -14,7 +14,7 @@ vector_table:
     .word _estack          /* initial Stack Pointer (from linker.ld) */
     .word Reset_Handler    /* reset Vector (Entry Point PC) */
     .word DefaultHandler   @ 2: NMI
-    .word DefaultHandler   @ 3: HardFault
+    .word HardFault_Handler @ 3: HardFault
     .word DefaultHandler   @ 4: MemManage
     .word DefaultHandler   @ 5: BusFault
     .word DefaultHandler   @ 6: UsageFault
@@ -34,3 +34,19 @@ DefaultHandler:
     bkpt #0
     b .
 
+.align 2
+.thumb_func
+.type HardFault_Handler, %function
+HardFault_Handler:
+    tst lr, #4
+    ite eq
+    mrseq r0, msp
+    mrsne r0, psp
+
+    ldr r1, =_estack
+    msr msp, r1
+
+    bl hardfault_print_c 
+
+    bkpt #0
+    b .

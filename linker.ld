@@ -7,6 +7,8 @@ MEMORY
 }
 
 _estack = ORIGIN(RAM) + LENGTH(RAM);
+_Min_Stack_Size = 0x1000;
+_sstack = _estack - _Min_Stack_Size;
 
 SECTIONS
 {
