@@ -3,7 +3,7 @@
 
 int init() {
     debug_printf("Hello from user code!\n");
-
+    
     return 0;
 }
 
