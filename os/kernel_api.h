@@ -1,5 +1,7 @@
 #pragma once
 
+#include "arch/system.h"
+
 // this handles the ugly extern "C" annotaion so that we can just use APP_ENTRY() in user code
 extern "C" {
     void os_register_user_main(int (*user_main_ptr)());

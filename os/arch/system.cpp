@@ -1,4 +1,5 @@
-#include "../util/debug.h"
+#include "system.h"
+
 
 extern "C" void __libc_init_array(void);
 
@@ -19,10 +20,14 @@ extern "C" {
     }
 }
 
+
 extern "C" void kernel_boot() {
   debug_printf("Initializing C++ Runtime (Global Constructors)...\n");
 
   __libc_init_array();
+
+  debug_printf("Initializing Global Memory Pool...\n");
+  g_global_ipc_pool.init(g_global_storage, GLOBAL_MEMPOOL_BLOCK_SIZE, GLOBAL_MEMPOOL_BLOCK_COUNT);
 
   debug_printf("OS Kernel Initialized Successfully!\n");
 
