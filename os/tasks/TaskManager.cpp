@@ -10,7 +10,24 @@ void TaskManager::init() {
 
 
 bool TaskManager::registerTask(Task &task) {
-  return {};
+    if (taskCount_ >= MAX_TASKS)
+        return false;
+    if (isRegistered(task))
+        return false;
+
+    task.taskId_ = taskCount_;
+    tasks_[taskCount_++] = &task;
+
+    TCB &tcb = *task.getTCB();
+    tcb.state = TaskState::Ready;
+    if (!priorityBitmap_.insertReady(&tcb)) {
+        // Rollback registration
+        --taskCount_;
+        tasks_[task.taskId_] = nullptr;
+        return false;
+    }
+
+    return true;
 }
 
 bool TaskManager::suspend(Task &task) {
