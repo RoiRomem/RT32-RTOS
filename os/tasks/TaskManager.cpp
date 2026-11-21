@@ -1,6 +1,17 @@
 #include "TaskManager.h"
 
-bool TaskManager::registerTask(Task &task) { return {}; }
+void TaskManager::init() {
+    taskCount_ = 0;
+    priorityBitmap_.init();
+    for (auto &task : tasks_) {
+        task = nullptr;
+    }
+}
+
+
+bool TaskManager::registerTask(Task &task) {
+  return {};
+}
 
 bool TaskManager::suspend(Task &task) {
   if (!isRegistered(task))

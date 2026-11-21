@@ -6,7 +6,7 @@ class TaskManager {
   static constexpr std::size_t MAX_TASKS = 32;
 
 public:
-  TaskManager() = default;
+  void init();
   bool registerTask(Task &task);
 
   bool suspend(Task &task);
