@@ -7,6 +7,7 @@ class TaskManager {
 
 public:
   TaskManager() = default;
+  bool registerTask(Task &task);
 
   bool suspend(Task &task);
   bool resume(Task &task);
