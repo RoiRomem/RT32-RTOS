@@ -5,7 +5,8 @@ enum class TaskState : uint8_t {
     Dormant,
     Ready,
     Running,
-    Blocked
+    Blocked,
+    Suspended,
 };
 
 struct TCB {

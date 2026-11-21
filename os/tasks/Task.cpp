@@ -28,7 +28,7 @@ extern "C" void task_trampoline(void* task_ptr) {
   task->Routine();
   task->end();
 
-  task->getTCB()->state = TaskState::Dormant;
+  task->getTCB()->state = TaskState::Dormant; // temporary solution, should be handled by TaskManager
   while (true) {
     __asm__ volatile("wfi");
   }

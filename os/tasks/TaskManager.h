@@ -2,15 +2,10 @@
 #include "Task.h"
 
 class TaskManager {
+    static constexpr std::size_t MAX_TASKS = 32;
+    
 public:
     TaskManager() = default;
 
-    bool addTask(Task& task);
-
-    void start();
-
-    // called by SysTick
-    void onTick();
-
-    void yield();
+    
 };
