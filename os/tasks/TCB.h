@@ -17,4 +17,5 @@ struct TCB {
     uint32_t wakeTick = 0;
     TaskState state = TaskState::Dormant;
     TCB* next = nullptr;
+    TCB* prev = nullptr;
 };
