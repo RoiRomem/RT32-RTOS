@@ -1,12 +1,19 @@
 #pragma once
 #include "../memory/MemPool.h"
-#include <cstdint>
+#include "TCB.h"
+
+class TaskManager;
 
 class Task {
 public:
-  virtual void init() = 0;
+  Task(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority = 1);
+  virtual ~Task() = default;
+  virtual void init() {}
   virtual void Routine() = 0;
-  virtual void end() = 0;
+  virtual void end() {}
+
+  TCB* getTCB() { return &tcb_; }
+  const TCB* getTCB() const { return &tcb_; }
 
 protected:
   void *alloc();
@@ -14,4 +21,11 @@ protected:
 
 private:
     MemPool memPool;
+    TCB tcb_{};
+
+    uint32_t taskId_{0};
+
+    friend class TaskManager;
 };
+
+extern "C" void task_trampoline(void* task_ptr);
