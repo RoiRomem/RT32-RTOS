@@ -2,6 +2,8 @@
 #include "../memory/MemPool.h"
 #include "TCB.h"
 
+class TaskManager;
+
 class Task {
 public:
   Task(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority = 1);
@@ -20,6 +22,10 @@ protected:
 private:
     MemPool memPool;
     TCB tcb_{};
+
+    uint32_t taskId_{0};
+
+    friend class TaskManager;
 };
 
 extern "C" void task_trampoline(void* task_ptr);
