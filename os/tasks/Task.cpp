@@ -11,6 +11,7 @@ Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
           .wakeTick = 0,
           .state = TaskState::Dormant,
           .next = nullptr,
+          .prev = nullptr
       } {
   if (storage != nullptr) {
     memPool.init(storage, TASK_MEMPOOL_BLOCK_SIZE, TASK_MEMPOOL_BLOCK_COUNT);
