@@ -11,7 +11,7 @@ bool PriorityBitmap::insertReady(
     TCB *task) 
     { 
        
-      if (cuur == nullpte || task == nullptr || task->priority >= PRIORITY_COUNT)
+      if (task == nullptr || task->priority >= PRIORITY_COUNT)
       {
         return false;
       }
@@ -19,7 +19,9 @@ bool PriorityBitmap::insertReady(
       
       task->prev = nullptr;
       task->next = curr;
-      curr->prev = task;
+      if (curr == nullptr)
+        curr->prev = task;
+      
       readyLists_[task->priority] = task;
       setBit(task->priority);
 
