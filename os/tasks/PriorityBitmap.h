@@ -9,6 +9,7 @@ public:
 
     bool insertReady(TCB* task);
     bool removeReady(TCB* task);
+    TCB* findHighest();
 private:
     uint32_t bitmap_ = 0;
 
