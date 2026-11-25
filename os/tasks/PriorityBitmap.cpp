@@ -10,8 +10,8 @@ void PriorityBitmap::init() {
 bool PriorityBitmap::insertReady(
     TCB *task) 
     { 
-      
-      if (task == nullptr || task->priority >= PRIORITY_COUNT)
+       
+      if (cuur == nullpte || task == nullptr || task->priority >= PRIORITY_COUNT)
       {
         return false;
       }
