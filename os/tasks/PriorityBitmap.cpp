@@ -10,13 +10,16 @@ void PriorityBitmap::init() {
 bool PriorityBitmap::insertReady(
     TCB *task) 
     { 
-      if (curr == nullptr)
+      
+      if (task == nullptr || task->priority >= PRIORITY_COUNT)
       {
         return false;
       }
       TCB* curr = readyLists_[task->priority];
+      
       task->prev = nullptr;
       task->next = curr;
+      curr->prev = task;
       readyLists_[task->priority] = task;
       setBit(task->priority);
 
@@ -48,7 +51,7 @@ bool PriorityBitmap::removeReady(TCB *task)
   return true;
 }
 
-TCB* PriorityBitmap::findHighest()
+TCB* PriorityBitmap::getHighest()
 {
   if (bitmap_ == 0U) {
     return nullptr;
