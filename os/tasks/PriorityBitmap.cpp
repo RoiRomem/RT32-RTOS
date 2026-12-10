@@ -19,7 +19,7 @@ bool PriorityBitmap::insertReady(
       
       task->prev = nullptr;
       task->next = curr;
-      if (curr == nullptr)
+      if (curr != nullptr) 
         curr->prev = task;
       
       readyLists_[task->priority] = task;

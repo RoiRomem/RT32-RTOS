@@ -1,11 +1,14 @@
 #include "TaskManager.h"
 
 void TaskManager::init() {
-    taskCount_ = 0;
-    priorityBitmap_.init();
-    for (auto &task : tasks_) {
-        task = nullptr;
-    }
+  taskCount_ = 0;
+  priorityBitmap_.init();
+  for (auto &task : tasks_) {
+    task = nullptr;
+  }
+
+  idleTask_.initStack();
+  registerTask(idleTask_);
 }
 
 
@@ -19,6 +22,7 @@ bool TaskManager::registerTask(Task &task) {
     tasks_[taskCount_++] = &task;
 
     TCB &tcb = *task.getTCB();
+    task.initStack();
     tcb.state = TaskState::Ready;
     if (!priorityBitmap_.insertReady(&tcb)) {
         // Rollback registration
@@ -50,6 +54,37 @@ bool TaskManager::resume(Task &task) {
   if (!priorityBitmap_.insertReady(&tcb))
     return false;
   tcb.state = TaskState::Ready;
+  return true;
+}
+
+bool TaskManager::deleteTask(Task &task)
+{
+  if (!isRegistered(task))
+    return false;
+  uint32_t id = CriticalSection::enterCritical();
+
+  TCB &tcb = *task.getTCB();
+  if (!priorityBitmap_.removeReady(&tcb))
+  {
+    tcb.prev = nullptr;
+    tcb.next = nullptr;
+  }
+
+  tcb.state = TaskState::Dormant;
+  const std::size_t idx = task.taskId_;
+  const std::size_t lastIdx = --taskCount_;
+
+  // deletes task itself and moves that last task to be it instead
+  // ofc if it is last task it skips that logic
+  if (idx != lastIdx && tasks_[lastIdx] != nullptr)
+  {
+    Task *temp = tasks_[lastIdx];
+    tasks_[idx] = temp;
+    temp->taskId_ = idx;
+  }
+  tasks_[lastIdx] = nullptr;
+
+  CriticalSection::exitCritical(id);
   return true;
 }
 
