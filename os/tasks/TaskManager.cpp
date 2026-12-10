@@ -59,9 +59,12 @@ bool TaskManager::resume(Task &task) {
 
 bool TaskManager::deleteTask(Task &task)
 {
-  if (!isRegistered(task))
+  const uint32_t id = CriticalSection::enterCritical();
+
+  if (!isRegistered(task) || &task == &idleTask_) {
+    CriticalSection::exitCritical(id);
     return false;
-  uint32_t id = CriticalSection::enterCritical();
+  }
 
   TCB &tcb = *task.getTCB();
   if (!priorityBitmap_.removeReady(&tcb))
@@ -83,6 +86,7 @@ bool TaskManager::deleteTask(Task &task)
     temp->taskId_ = idx;
   }
   tasks_[lastIdx] = nullptr;
+  task.taskId_ = 0;
 
   CriticalSection::exitCritical(id);
   return true;
