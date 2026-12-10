@@ -3,14 +3,14 @@
 #include "Task.h"
 #include "systemConstants.h"
 
-class Idle : public Task {
+class IdleTask : public Task {
 public:
   using Task::Task;
   void Routine() override 
   {
-    while (true)
+    while (1)
     {
-
+        __asm__ volatile("wfi");
     }
   }
 };

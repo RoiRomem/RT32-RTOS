@@ -20,10 +20,8 @@ private:
   Task *tasks_[MAX_TASKS]{};
   std::size_t taskCount_ = 0;
   PriorityBitmap priorityBitmap_{};
-  
-  alignas(8) uint8_t idlePoolStorage_[TASK_MEMPOOL_STORAGE_SIZE]{};
-  alignas(8) uint32_t idleStack_[256]{};
-  Idle idleTask_{idlePoolStorage_, idleStack_, 256, 31};
+
+  IdleTask idleTask_{nullptr, nullptr, 256, 31};
 
   bool isRegistered(const Task &task) const;
 };

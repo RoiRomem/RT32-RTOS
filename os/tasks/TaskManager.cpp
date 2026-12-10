@@ -75,17 +75,8 @@ bool TaskManager::deleteTask(Task &task)
 
   tcb.state = TaskState::Dormant;
   const std::size_t idx = task.taskId_;
-  const std::size_t lastIdx = --taskCount_;
 
-  // deletes task itself and moves that last task to be it instead
-  // ofc if it is last task it skips that logic
-  if (idx != lastIdx && tasks_[lastIdx] != nullptr)
-  {
-    Task *temp = tasks_[lastIdx];
-    tasks_[idx] = temp;
-    temp->taskId_ = idx;
-  }
-  tasks_[lastIdx] = nullptr;
+  tasks_[idx] = nullptr;
   task.taskId_ = 0;
 
   CriticalSection::exitCritical(id);
