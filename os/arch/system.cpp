@@ -11,8 +11,11 @@ extern "C" void os_register_user_main(int (*user_main_ptr)()) {
 }
 
 extern "C" {
-    void _init(void) {
+    void _init(void) 
+    {
         // leave empty or put early low-level hooks here if needed
+
+        
     }
 
     void _fini(void) {

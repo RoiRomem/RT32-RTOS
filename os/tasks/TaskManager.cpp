@@ -1,11 +1,14 @@
 #include "TaskManager.h"
 
 void TaskManager::init() {
-    taskCount_ = 0;
-    priorityBitmap_.init();
-    for (auto &task : tasks_) {
-        task = nullptr;
-    }
+  taskCount_ = 0;
+  priorityBitmap_.init();
+  for (auto &task : tasks_) {
+    task = nullptr;
+  }
+
+  idleTask_.initStack();
+  registerTask(idleTask_);
 }
 
 
@@ -19,6 +22,7 @@ bool TaskManager::registerTask(Task &task) {
     tasks_[taskCount_++] = &task;
 
     TCB &tcb = *task.getTCB();
+    task.initStack();
     tcb.state = TaskState::Ready;
     if (!priorityBitmap_.insertReady(&tcb)) {
         // Rollback registration
@@ -50,6 +54,32 @@ bool TaskManager::resume(Task &task) {
   if (!priorityBitmap_.insertReady(&tcb))
     return false;
   tcb.state = TaskState::Ready;
+  return true;
+}
+
+bool TaskManager::deleteTask(Task &task)
+{
+  const uint32_t id = CriticalSection::enterCritical();
+
+  if (!isRegistered(task) || &task == &idleTask_) {
+    CriticalSection::exitCritical(id);
+    return false;
+  }
+
+  TCB &tcb = *task.getTCB();
+  if (!priorityBitmap_.removeReady(&tcb))
+  {
+    tcb.prev = nullptr;
+    tcb.next = nullptr;
+  }
+
+  tcb.state = TaskState::Dormant;
+  const std::size_t idx = task.taskId_;
+
+  tasks_[idx] = nullptr;
+  task.taskId_ = 0;
+
+  CriticalSection::exitCritical(id);
   return true;
 }
 
