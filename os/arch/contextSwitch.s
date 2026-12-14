@@ -2,6 +2,8 @@
 .cpu cortex-m4
 .thumb
 
+@ void saveContext(TCB* current)
+@ R0 pointer to outgoing tcb
 .global saveContext
 .type saveContext, %function
 saveContext:
