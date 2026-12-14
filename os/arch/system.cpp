@@ -1,4 +1,5 @@
-#include "../util/debug.h"
+#include "system.h"
+
 
 extern "C" void __libc_init_array(void);
 
@@ -10,8 +11,11 @@ extern "C" void os_register_user_main(int (*user_main_ptr)()) {
 }
 
 extern "C" {
-    void _init(void) {
+    void _init(void) 
+    {
         // leave empty or put early low-level hooks here if needed
+
+        
     }
 
     void _fini(void) {
@@ -19,10 +23,14 @@ extern "C" {
     }
 }
 
+
 extern "C" void kernel_boot() {
   debug_printf("Initializing C++ Runtime (Global Constructors)...\n");
 
   __libc_init_array();
+
+  debug_printf("Initializing Global Memory Pool...\n");
+  g_global_ipc_pool.init(g_global_storage, GLOBAL_MEMPOOL_BLOCK_SIZE, GLOBAL_MEMPOOL_BLOCK_COUNT);
 
   debug_printf("OS Kernel Initialized Successfully!\n");
 
