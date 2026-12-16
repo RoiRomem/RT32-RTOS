@@ -2,7 +2,7 @@
 #include <cstdint>
 
 typedef uint32_t CriticalSectionId;
-
+// a critical section implementation, this shouldn't be used unless you have a good reason to do so. Use CriticalGuard instead for stack based RAII critical sections.
 class CriticalSection
 {
   private: 

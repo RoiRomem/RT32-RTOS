@@ -1,12 +1,25 @@
 #include "TaskManager.h"
+#include <cstddef>
+
+static_assert(offsetof(TCB, stackPointer) == 0, "TCB::stackPointer must be at offset 0 for PendSV_Handler");
+
+TaskManager task_manager;
+
+extern "C" {
+  TCB *current_tcb = nullptr;
+
+  void get_next_tcb() {
+    task_manager.get_next_tcb();
+  }
+}
 
 void TaskManager::init() {
+  current_tcb = nullptr;
   taskCount_ = 0;
   priorityBitmap_.init();
   for (auto &task : tasks_) {
     task = nullptr;
   }
-  idleTask_.initStack();
   registerTask(idleTask_);
 }
 
@@ -39,6 +52,7 @@ bool TaskManager::registerTask(Task &task) {
     --taskCount_;
     tasks_[slot] = nullptr;
     task.taskId_ = 0;
+    tcb.state = TaskState::Dormant;
     return false;
   }
 
@@ -53,7 +67,9 @@ bool TaskManager::deleteTask(Task &task) {
   }
 
   TCB &tcb = *task.getTCB();
-  if (!priorityBitmap_.removeReady(&tcb)) {
+  if (tcb.state == TaskState::Ready) {
+    priorityBitmap_.removeReady(&tcb);
+  } else {
     tcb.prev = nullptr;
     tcb.next = nullptr;
   }
@@ -63,38 +79,28 @@ bool TaskManager::deleteTask(Task &task) {
   task.taskId_ = 0;
   --taskCount_;
 
+  if (&tcb == current_tcb) {
+    triggerContextSwitch();
+  }
+
   return true;
 }
 
-#include "TaskManager.h"
-
-TaskManager task_manager;
-
-extern "C" 
-{
-  TCB* current_tcb = nullptr;
-
-  void get_next_tcb() { task_manager.get_next_tcb(); }
-}
-
 void TaskManager::get_next_tcb() {
-  const uint32_t critId = CriticalSection::enterCritical();
+  CriticalGuard guard;
 
-  TCB* outgoing = current_tcb;
+  TCB *outgoing = current_tcb;
   if (outgoing != nullptr && outgoing->state == TaskState::Running) {
     outgoing->state = TaskState::Ready;
     priorityBitmap_.insertReady(outgoing);
   }
 
-  TCB* next = priorityBitmap_.getHighest();
+  TCB *next = priorityBitmap_.getHighest();
   if (next != nullptr) {
     next->state = TaskState::Running;
     current_tcb = next;
   }
-
-  CriticalSection::exitCritical(critId);
 }
-
 
 bool TaskManager::suspend(Task &task) {
   CriticalGuard guard;
@@ -104,14 +110,20 @@ bool TaskManager::suspend(Task &task) {
   }
 
   TCB &tcb = *task.getTCB();
-  if (tcb.state != TaskState::Ready && tcb.state != TaskState::Running) {
-    return false;
-  }
-  if (!priorityBitmap_.removeReady(&tcb)) {
+  if (tcb.state == TaskState::Ready) {
+    if (!priorityBitmap_.removeReady(&tcb)) {
+      return false;
+    }
+  } else if (tcb.state != TaskState::Running) {
     return false;
   }
 
   tcb.state = TaskState::Suspended;
+
+  if (&tcb == current_tcb) {
+    triggerContextSwitch();
+  }
+
   return true;
 }
 
@@ -136,4 +148,10 @@ bool TaskManager::resume(Task &task) {
 
 bool TaskManager::isRegistered(const Task &task) const {
   return task.taskId_ < MAX_TASKS && tasks_[task.taskId_] == &task;
+}
+
+void TaskManager::triggerContextSwitch() {
+  constexpr uint32_t SCB_ICSR_ADDR = 0xE000ED04UL;
+  constexpr uint32_t PENDSVSET_BIT = (1UL << 28);
+  *reinterpret_cast<volatile uint32_t *>(SCB_ICSR_ADDR) = PENDSVSET_BIT;
 }
