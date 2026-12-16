@@ -12,6 +12,8 @@ public:
   virtual void Routine() = 0;
   virtual void end() {}
 
+  void initStack();
+
   TCB* getTCB() { return &tcb_; }
   const TCB* getTCB() const { return &tcb_; }
 

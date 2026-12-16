@@ -18,6 +18,34 @@ Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
   }
 }
 
+void Task::initStack() 
+{
+  if (tcb_.stackBase == nullptr || tcb_.stackWords == 0) {
+    tcb_.stackPointer = nullptr;
+    return;
+  }
+
+  uintptr_t top = reinterpret_cast<uintptr_t>(tcb_.stackBase + tcb_.stackWords);
+  top &= ~uintptr_t{7};
+  uint32_t* sp = reinterpret_cast<uint32_t*>(top);
+
+  *(--sp) = 0x01000000U;
+  *(--sp) = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&task_trampoline));
+  *(--sp) = 0U;
+  *(--sp) = 0U;
+  *(--sp) = 0U;
+  *(--sp) = 0U;
+  *(--sp) = 0U;
+  *(--sp) = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this));
+
+  for (int i = 0; i < 8; ++i) 
+  {
+    *(--sp) = 0U;
+  }
+
+  tcb_.stackPointer = sp;
+}
+
 void *Task::alloc() { 
   return memPool.allocate(); 
 
