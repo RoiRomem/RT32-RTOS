@@ -30,6 +30,32 @@ bool TaskManager::registerTask(Task &task) {
     return true;
 }
 
+bool TaskManager::deleteTask(Task &task)
+{
+  const CriticalSectionId id = CriticalSection::enterCritical();
+
+  if (!isRegistered(task) || &task == &idleTask_) {
+    CriticalSection::exitCritical(id);
+    return false;
+  }
+
+  TCB &tcb = *task.getTCB();
+  if (!priorityBitmap_.removeReady(&tcb))
+  {
+    tcb.prev = nullptr;
+    tcb.next = nullptr;
+  }
+
+  tcb.state = TaskState::Dormant;
+  const std::size_t idx = task.taskId_;
+
+  tasks_[idx] = nullptr;
+  task.taskId_ = 0;
+
+  CriticalSection::exitCritical(id);
+  return true;
+}
+
 bool TaskManager::suspend(Task &task) {
   if (!isRegistered(task))
     return false;
@@ -41,6 +67,7 @@ bool TaskManager::suspend(Task &task) {
   tcb.state = TaskState::Suspended;
   return true;
 }
+
 bool TaskManager::resume(Task &task) {
   if (!isRegistered(task))
     return false;
