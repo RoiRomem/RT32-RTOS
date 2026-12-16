@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+typedef uint32_t CriticalSectionId;
+
 class CriticalSection
 {
   private: 
@@ -39,6 +41,6 @@ class CriticalSection
         );
     }
   public:
-    static uint32_t enterCritical(void);
-    static void exitCritical(uint32_t id);
+    static CriticalSectionId enterCritical();
+    static void exitCritical(CriticalSectionId id);
 };
