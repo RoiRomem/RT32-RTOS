@@ -8,8 +8,10 @@
 .type SysTick_Handler, %function
 
 SysTick_Handler:
-  /*for now this will do nothing, but the commented code will come in handy in the future*/
-  /* ldr r0, =0xE000ED04 @ ICSR register address
+  @ for now we only use Systick to trigger a context switch. however we will probably want to use it for other things in the future, so we will keep this handler here.
+
+  @ set PendSV to pending to trigger a context switch
+  ldr r0, =0xE000ED04 @ ICSR register address
   ldr r1, =(1 << 28) @ PENDSVSET bit mask
-  str r1, [r0] @ Set PendSV to pending */
+  str r1, [r0] @ Set PendSV to pending
   bx lr
