@@ -1,6 +1,5 @@
 #include "Task.h"
 #include "../arch/systemConstants.h"
-#include "../arch/CriticalSection.h"
 
 Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
            uint8_t priority)
@@ -20,10 +19,8 @@ Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
 }
 
 void *Task::alloc() { 
-  CriticalSectionId criticalSection = CriticalSection::enterCritical();
-  void* ptr = memPool.allocate(); 
-  CriticalSection::exitCritical(criticalSection);
-  return ptr;
+  return memPool.allocate(); 
+
 }
 
 void Task::free(void *ptr) { memPool.free(ptr); }
