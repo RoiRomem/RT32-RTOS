@@ -1,6 +1,10 @@
 #pragma once
 #include "PriorityBitmap.h"
 #include "Task.h"
+#include "criticalSection.h"
+
+void saveContext(TCB* current);
+void restoreContext(TCB* current);
 
 class TaskManager {
   static constexpr std::size_t MAX_TASKS = 32;
@@ -8,6 +12,7 @@ class TaskManager {
 public:
   void init();
   bool registerTask(Task &task);
+  void switchTask(Task &curr);
 
   bool suspend(Task &task);
   bool resume(Task &task);

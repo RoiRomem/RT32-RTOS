@@ -30,6 +30,19 @@ bool TaskManager::registerTask(Task &task) {
     return true;
 }
 
+void TaskManager::switchTask(Task &curr)
+{
+  const uint32_t id = CriticalSection::enterCritical();
+
+  saveContext(curr.getTCB());
+  TCB* nextTask = priorityBitmap_.getHighest();
+  restoreContext(nextTask);
+
+  CriticalSection::exitCritical(id);
+
+  return;
+}
+
 bool TaskManager::suspend(Task &task) {
   if (!isRegistered(task))
     return false;
