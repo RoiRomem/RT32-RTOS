@@ -14,6 +14,7 @@ bool TaskManager::registerTask(Task &task) {
         return false;
     if (isRegistered(task))
         return false;
+    CriticalSectionId id = CriticalSection::enterCritical();
 
     task.taskId_ = taskCount_;
     tasks_[taskCount_++] = &task;
@@ -24,9 +25,10 @@ bool TaskManager::registerTask(Task &task) {
         // Rollback registration
         --taskCount_;
         tasks_[task.taskId_] = nullptr;
+        CriticalSection::exitCritical(id);
         return false;
     }
-
+    CriticalSection::exitCritical(id);
     return true;
 }
 
@@ -64,7 +66,9 @@ bool TaskManager::suspend(Task &task) {
     return false;
   if (!priorityBitmap_.removeReady(&tcb))
     return false;
+  CriticalSectionId id = CriticalSection::enterCritical();
   tcb.state = TaskState::Suspended;
+  CriticalSection::exitCritical(id);
   return true;
 }
 
@@ -76,7 +80,9 @@ bool TaskManager::resume(Task &task) {
     return false;
   if (!priorityBitmap_.insertReady(&tcb))
     return false;
+  CriticalSectionId id = CriticalSection::enterCritical();
   tcb.state = TaskState::Ready;
+  CriticalSection::exitCritical(id);
   return true;
 }
 
