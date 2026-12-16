@@ -12,6 +12,8 @@ public:
   bool registerTask(Task &task);
   bool deleteTask(Task &task);
 
+  void get_next_tcb();
+
   bool suspend(Task &task);
   bool resume(Task &task);
 
@@ -23,3 +25,5 @@ private:
 
   bool isRegistered(const Task &task) const;
 };
+
+extern TaskManager task_manager;

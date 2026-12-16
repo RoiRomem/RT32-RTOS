@@ -66,6 +66,36 @@ bool TaskManager::deleteTask(Task &task) {
   return true;
 }
 
+#include "TaskManager.h"
+
+TaskManager task_manager;
+
+extern "C" 
+{
+  TCB* current_tcb = nullptr;
+
+  void get_next_tcb() { task_manager.get_next_tcb(); }
+}
+
+void TaskManager::get_next_tcb() {
+  const uint32_t critId = CriticalSection::enterCritical();
+
+  TCB* outgoing = current_tcb;
+  if (outgoing != nullptr && outgoing->state == TaskState::Running) {
+    outgoing->state = TaskState::Ready;
+    priorityBitmap_.insertReady(outgoing);
+  }
+
+  TCB* next = priorityBitmap_.getHighest();
+  if (next != nullptr) {
+    next->state = TaskState::Running;
+    current_tcb = next;
+  }
+
+  CriticalSection::exitCritical(critId);
+}
+
+
 bool TaskManager::suspend(Task &task) {
   CriticalGuard guard;
 
