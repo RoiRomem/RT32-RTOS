@@ -30,31 +30,34 @@ bool TaskManager::registerTask(Task &task) {
     return true;
 }
 
-extern "C"
+#include "TaskManager.h"
+
+TaskManager task_manager;
+
+extern "C" 
 {
-  TCB* current_tcb = nullptr; // later change
+  TCB* current_tcb = nullptr;
 
-  void TaskManager::get_next_tcb() 
-  {
-    const uint32_t critId = CriticalSection::enterCritical();
+  void get_next_tcb() { task_manager.get_next_tcb(); }
+}
 
-    TCB* outgoing = current_tcb;
-    if (outgoing != nullptr && outgoing->state == TaskState::Running) 
-    {
-      outgoing->state = TaskState::Ready;
-      priorityBitmap_.insertReady(outgoing);
-    }
+void TaskManager::get_next_tcb() {
+  const uint32_t critId = CriticalSection::enterCritical();
 
-    TCB* next = priorityBitmap_.getHighest();
-    if (next != nullptr) 
-    {
-      next->state = TaskState::Running;
-      current_tcb = next;
-    }
+  TCB* outgoing = current_tcb;
+  if (outgoing != nullptr && outgoing->state == TaskState::Running) {
+    outgoing->state = TaskState::Ready;
+    priorityBitmap_.insertReady(outgoing);
+  }
+
+  TCB* next = priorityBitmap_.getHighest();
+  if (next != nullptr) {
+    next->state = TaskState::Running;
+    current_tcb = next;
+  }
 
   CriticalSection::exitCritical(critId);
-  }
-} 
+}
 
 
 bool TaskManager::suspend(Task &task) {

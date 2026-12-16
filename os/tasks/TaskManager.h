@@ -21,3 +21,5 @@ private:
 
   bool isRegistered(const Task &task) const;
 };
+
+extern TaskManager task_manager;
