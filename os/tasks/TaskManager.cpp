@@ -30,18 +30,32 @@ bool TaskManager::registerTask(Task &task) {
     return true;
 }
 
-void TaskManager::switchTask(Task &curr)
+extern "C"
 {
-  const uint32_t id = CriticalSection::enterCritical();
+  TCB* current_tcb = nullptr; // later change
 
-  saveContext(curr.getTCB());
-  TCB* nextTask = priorityBitmap_.getHighest();
-  restoreContext(nextTask);
+  void TaskManager::get_next_tcb() 
+  {
+    const uint32_t critId = CriticalSection::enterCritical();
 
-  CriticalSection::exitCritical(id);
+    TCB* outgoing = current_tcb;
+    if (outgoing != nullptr && outgoing->state == TaskState::Running) 
+    {
+      outgoing->state = TaskState::Ready;
+      priorityBitmap_.insertReady(outgoing);
+    }
 
-  return;
-}
+    TCB* next = priorityBitmap_.getHighest();
+    if (next != nullptr) 
+    {
+      next->state = TaskState::Running;
+      current_tcb = next;
+    }
+
+  CriticalSection::exitCritical(critId);
+  }
+} 
+
 
 bool TaskManager::suspend(Task &task) {
   if (!isRegistered(task))
