@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+typedef uint32_t CriticalSectionId;
+
 class CriticalSection
 {
   private: 
@@ -39,6 +41,18 @@ class CriticalSection
         );
     }
   public:
-    static uint32_t enterCritical(void);
-    static void exitCritical(uint32_t id);
+    static CriticalSectionId enterCritical();
+    static void exitCritical(CriticalSectionId id);
+};
+
+// a simple RAII guard for critical sections for, this is for stack only use
+class CriticalGuard {
+public:
+    CriticalGuard() : id_(CriticalSection::enterCritical()) {}
+    CriticalGuard(CriticalSectionId id) : id_(id) {}
+    ~CriticalGuard() {
+        CriticalSection::exitCritical(id_);
+    }
+private:
+    CriticalSectionId id_;
 };

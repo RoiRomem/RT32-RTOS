@@ -1,54 +1,105 @@
 #include "TaskManager.h"
 
 void TaskManager::init() {
-    taskCount_ = 0;
-    priorityBitmap_.init();
-    for (auto &task : tasks_) {
-        task = nullptr;
-    }
+  taskCount_ = 0;
+  priorityBitmap_.init();
+  for (auto &task : tasks_) {
+    task = nullptr;
+  }
+  idleTask_.initStack();
+  registerTask(idleTask_);
 }
 
-
 bool TaskManager::registerTask(Task &task) {
-    if (taskCount_ >= MAX_TASKS)
-        return false;
-    if (isRegistered(task))
-        return false;
+  CriticalGuard guard;
 
-    task.taskId_ = taskCount_;
-    tasks_[taskCount_++] = &task;
+  if (taskCount_ >= MAX_TASKS || isRegistered(task)) {
+    return false;
+  }
 
-    TCB &tcb = *task.getTCB();
-    tcb.state = TaskState::Ready;
-    if (!priorityBitmap_.insertReady(&tcb)) {
-        // Rollback registration
-        --taskCount_;
-        tasks_[task.taskId_] = nullptr;
-        return false;
+  std::size_t slot = MAX_TASKS;
+  for (std::size_t i = 0; i < MAX_TASKS; ++i) {
+    if (tasks_[i] == nullptr) {
+      slot = i;
+      break;
     }
+  }
+  if (slot == MAX_TASKS) {
+    return false;
+  }
 
-    return true;
+  task.taskId_ = slot;
+  tasks_[slot] = &task;
+  ++taskCount_;
+
+  TCB &tcb = *task.getTCB();
+  task.initStack();
+  tcb.state = TaskState::Ready;
+  if (!priorityBitmap_.insertReady(&tcb)) {
+    --taskCount_;
+    tasks_[slot] = nullptr;
+    task.taskId_ = 0;
+    return false;
+  }
+
+  return true;
+}
+
+bool TaskManager::deleteTask(Task &task) {
+  CriticalGuard guard;
+
+  if (!isRegistered(task) || &task == &idleTask_) {
+    return false;
+  }
+
+  TCB &tcb = *task.getTCB();
+  if (!priorityBitmap_.removeReady(&tcb)) {
+    tcb.prev = nullptr;
+    tcb.next = nullptr;
+  }
+
+  tcb.state = TaskState::Dormant;
+  tasks_[task.taskId_] = nullptr;
+  task.taskId_ = 0;
+  --taskCount_;
+
+  return true;
 }
 
 bool TaskManager::suspend(Task &task) {
-  if (!isRegistered(task))
+  CriticalGuard guard;
+
+  if (!isRegistered(task) || &task == &idleTask_) {
     return false;
+  }
+
   TCB &tcb = *task.getTCB();
-  if (tcb.state != TaskState::Ready && tcb.state != TaskState::Running)
+  if (tcb.state != TaskState::Ready && tcb.state != TaskState::Running) {
     return false;
-  if (!priorityBitmap_.removeReady(&tcb))
+  }
+  if (!priorityBitmap_.removeReady(&tcb)) {
     return false;
+  }
+
   tcb.state = TaskState::Suspended;
   return true;
 }
+
 bool TaskManager::resume(Task &task) {
-  if (!isRegistered(task))
+  CriticalGuard guard;
+
+  if (!isRegistered(task)) {
     return false;
+  }
+
   TCB &tcb = *task.getTCB();
-  if (tcb.state != TaskState::Suspended)
+  if (tcb.state != TaskState::Suspended) {
     return false;
-  if (!priorityBitmap_.insertReady(&tcb))
+  }
+  if (!priorityBitmap_.insertReady(&tcb)) {
     return false;
+  }
+
   tcb.state = TaskState::Ready;
   return true;
 }

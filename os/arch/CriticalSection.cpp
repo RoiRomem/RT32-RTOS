@@ -1,6 +1,6 @@
 #include "criticalSection.h"
 
-uint32_t CriticalSection::enterCritical() 
+CriticalSectionId CriticalSection::enterCritical() 
 {
     uint32_t prev = read_and_disable_irq();
     uint32_t id = ++_critical_id_counter;
@@ -13,7 +13,7 @@ uint32_t CriticalSection::enterCritical()
     return id;
 }
 
-void CriticalSection::exitCritical(uint32_t id) 
+void CriticalSection::exitCritical(CriticalSectionId id) 
 {
     (void)id;
 
