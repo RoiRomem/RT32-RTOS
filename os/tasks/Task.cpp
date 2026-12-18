@@ -46,10 +46,7 @@ void Task::initStack()
   tcb_.stackPointer = sp;
 }
 
-void *Task::alloc() { 
-  return memPool.allocate(); 
-
-}
+void *Task::alloc() { return memPool.allocate(); }
 
 void Task::free(void *ptr) { memPool.free(ptr); }
 

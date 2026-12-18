@@ -20,12 +20,16 @@ public:
 
   bool suspend(Task &task);
   bool resume(Task &task);
+  
+  bool deleteTask(Task &task);
 
 private:
   Task *tasks_[MAX_TASKS]{};
   std::size_t taskCount_ = 0;
   PriorityBitmap priorityBitmap_{};
   IdleTask idleTask_{nullptr, nullptr, 256, IDLE_PRIORITY};
+
+  IdleTask idleTask_{nullptr, nullptr, 256, 31};
 
   bool isRegistered(const Task &task) const;
   static void triggerContextSwitch();

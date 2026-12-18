@@ -1,7 +1,8 @@
 #include "../os/kernel_api.h"
 #include "../os/util/debug.h"
 
-int init() {
+int init() 
+{
     debug_printf("Hello from user code!\n");
     debug_printf("This is a test of the RTOS kernel and memory pool system.\n");
     void* ptr = galloc();
@@ -18,6 +19,7 @@ int init() {
 
     gfree(ptr);
     debug_printf("Successfully freed memory back to the global memory pool.\n");
+    
 
     return 0;
 }
