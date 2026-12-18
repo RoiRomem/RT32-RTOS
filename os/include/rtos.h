@@ -6,7 +6,8 @@
 #include "rtos/util.h"
 
 namespace rtos {
-    
+    void* alloc();
+    void free(void* ptr);
 }
 
 int rtos_app_main();
