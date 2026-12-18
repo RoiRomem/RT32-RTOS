@@ -1,3 +1,5 @@
+// this file is deprecated and will be removed in a future commit. please use rtos.h
+
 #pragma once
 
 #include "arch/system.h"
