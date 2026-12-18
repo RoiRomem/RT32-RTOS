@@ -23,5 +23,11 @@ public:
 };
 }; // namespace unsafe
 
-class CriticalGuard {};
+class CriticalGuard {
+private:
+    unsafe::CriticalSectionId id_;
+public:
+    CriticalGuard();
+    ~CriticalGuard();
+};
 }; // namespace rtos
