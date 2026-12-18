@@ -1,4 +1,4 @@
-#include "../debug/debug.h"
+#include "../../include/rtos/util.h"
 #include "../../include/rtos/memory.h"
 #include "systemConstants.h"
 

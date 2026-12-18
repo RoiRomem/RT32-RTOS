@@ -25,25 +25,25 @@ extern "C" {
 
 
 extern "C" void kernel_boot() {
-  debug_printf("Initializing C++ Runtime (Global Constructors)...\n");
+  rtos::debug_printf("Initializing C++ Runtime (Global Constructors)...\n");
 
   __libc_init_array();
 
-  debug_printf("Initializing Global Memory Pool...\n");
+  rtos::debug_printf("Initializing Global Memory Pool...\n");
   g_global_ipc_pool.init(g_global_storage, GLOBAL_MEMPOOL_BLOCK_SIZE, GLOBAL_MEMPOOL_BLOCK_COUNT);
 
-  debug_printf("OS Kernel Initialized Successfully!\n");
+  rtos::debug_printf("OS Kernel Initialized Successfully!\n");
 
   int return_code = 0;
 
   if (g_user_main != nullptr) {
     return_code = g_user_main();
   } else {
-    debug_printf("Error: No user application registered!\n");
+    rtos::debug_printf("Error: No user application registered!\n");
     return_code = -1;
   }
 
-  debug_printf("User application exited with code: %d\n", return_code);
+  rtos::debug_printf("User application exited with code: %d\n", return_code);
 
   while (1) {
     __asm__ volatile("wfi");
