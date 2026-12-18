@@ -45,7 +45,7 @@ mkdir -p build/os build/app build/dist/include
 # Stage public headers only (keeps os/src internals out of app's include path)
 cp -r os/include/rtos build/dist/include/
 
-echo "🔨 Building librtos.a..."
+echo "🔨 Building rt32.a..."
 OS_OBJS=()
 
 for s in "${ASM_OS_SOURCES[@]}"; do
@@ -60,7 +60,7 @@ for cpp in "${CPP_OS_SOURCES[@]}"; do
     OS_OBJS+=("$obj")
 done
 
-arm-none-eabi-ar rcs build/librtos.a "${OS_OBJS[@]}"
+arm-none-eabi-ar rcs build/rt32.a "${OS_OBJS[@]}"
 
 echo "🔨 Compiling app against rtos headers..."
 APP_OBJS=()
@@ -75,11 +75,11 @@ arm-none-eabi-g++ \
     "${CPU_FLAGS[@]}" \
     -T linker.ld \
     "${APP_OBJS[@]}" \
-    -Wl,--whole-archive build/librtos.a -Wl,--no-whole-archive \
+    -Wl,--whole-archive build/rt32.a -Wl,--no-whole-archive \
     -lc -lgcc \
     -o build/firmware.elf
 
-echo "✅ Generated build/librtos.a and build/firmware.elf"
+echo "✅ Generated build/rt32.a and build/firmware.elf"
 echo "🚀 Spawning Renode..."
 
 renode --disable-gui --console board.resc
