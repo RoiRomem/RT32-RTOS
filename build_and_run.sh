@@ -12,6 +12,7 @@ CPU_FLAGS=(
     -fno-exceptions
     -fno-rtti
     -fno-threadsafe-statics
+    -fno-use-cxa-atexit
 )
 
 OS_INC_FLAGS=(

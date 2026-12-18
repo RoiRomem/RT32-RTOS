@@ -41,3 +41,6 @@ SECTIONS
     _ebss = .;
   } > RAM
 }
+. = ALIGN(8);
+end = .;
+PROVIDE(_end = .);
