@@ -1,19 +1,20 @@
-#include "TaskManager.h"
+#include "../../include/rtos/tasks.h"
+#include "../../include/rtos/sync.h"
 #include <cstddef>
 
-static_assert(offsetof(TCB, stackPointer) == 0, "TCB::stackPointer must be at offset 0 for PendSV_Handler");
+static_assert(offsetof(rtos::unsafe::TCB, stackPointer) == 0, "TCB::stackPointer must be at offset 0 for PendSV_Handler");
 
-TaskManager task_manager;
+rtos::TaskManager task_manager;
 
 extern "C" {
-  TCB *current_tcb = nullptr;
+  rtos::unsafe::TCB *current_tcb = nullptr;
 
   void get_next_tcb() {
     task_manager.get_next_tcb();
   }
 }
 
-void TaskManager::init() {
+void rtos::TaskManager::init() {
   current_tcb = nullptr;
   taskCount_ = 0;
   priorityBitmap_.init();
@@ -23,8 +24,8 @@ void TaskManager::init() {
   registerTask(idleTask_);
 }
 
-bool TaskManager::registerTask(Task &task) {
-  CriticalGuard guard;
+bool rtos::TaskManager::registerTask(Task &task) {
+  rtos::CriticalGuard guard;
 
   if (taskCount_ >= MAX_TASKS || isRegistered(task)) {
     return false;
@@ -45,36 +46,36 @@ bool TaskManager::registerTask(Task &task) {
   tasks_[slot] = &task;
   ++taskCount_;
 
-  TCB &tcb = *task.getTCB();
+  rtos::unsafe::TCB &tcb = *task.getTCB();
   task.initStack();
-  tcb.state = TaskState::Ready;
+  tcb.state = rtos::unsafe::TaskState::Ready;
   if (!priorityBitmap_.insertReady(&tcb)) {
     --taskCount_;
     tasks_[slot] = nullptr;
     task.taskId_ = 0;
-    tcb.state = TaskState::Dormant;
+    tcb.state = rtos::unsafe::TaskState::Dormant;
     return false;
   }
 
   return true;
 }
 
-bool TaskManager::deleteTask(Task &task) {
-  CriticalGuard guard;
+bool rtos::TaskManager::deleteTask(Task &task) {
+  rtos::CriticalGuard guard;
 
   if (!isRegistered(task) || &task == &idleTask_) {
     return false;
   }
 
-  TCB &tcb = *task.getTCB();
-  if (tcb.state == TaskState::Ready) {
+  rtos::unsafe::TCB &tcb = *task.getTCB();
+  if (tcb.state == rtos::unsafe::TaskState::Ready) {
     priorityBitmap_.removeReady(&tcb);
   } else {
     tcb.prev = nullptr;
     tcb.next = nullptr;
   }
 
-  tcb.state = TaskState::Dormant;
+  tcb.state = rtos::unsafe::TaskState::Dormant;
   tasks_[task.taskId_] = nullptr;
   task.taskId_ = 0;
   --taskCount_;
@@ -86,39 +87,39 @@ bool TaskManager::deleteTask(Task &task) {
   return true;
 }
 
-void TaskManager::get_next_tcb() {
-  CriticalGuard guard;
+void rtos::TaskManager::get_next_tcb() {
+  rtos::CriticalGuard guard;
 
-  TCB *outgoing = current_tcb;
-  if (outgoing != nullptr && outgoing->state == TaskState::Running) {
-    outgoing->state = TaskState::Ready;
+  rtos::unsafe::TCB *outgoing = current_tcb;
+  if (outgoing != nullptr && outgoing->state == rtos::unsafe::TaskState::Running) {
+    outgoing->state = rtos::unsafe::TaskState::Ready;
     priorityBitmap_.insertReady(outgoing);
   }
 
-  TCB *next = priorityBitmap_.getHighest();
+  rtos::unsafe::TCB *next = priorityBitmap_.getHighest();
   if (next != nullptr) {
-    next->state = TaskState::Running;
+    next->state = rtos::unsafe::TaskState::Running;
     current_tcb = next;
   }
 }
 
-bool TaskManager::suspend(Task &task) {
+bool rtos::TaskManager::suspend(Task &task) {
   CriticalGuard guard;
 
   if (!isRegistered(task) || &task == &idleTask_) {
     return false;
   }
 
-  TCB &tcb = *task.getTCB();
-  if (tcb.state == TaskState::Ready) {
+  rtos::unsafe::TCB &tcb = *task.getTCB();
+  if (tcb.state == rtos::unsafe::TaskState::Ready) {
     if (!priorityBitmap_.removeReady(&tcb)) {
       return false;
     }
-  } else if (tcb.state != TaskState::Running) {
+  } else if (tcb.state != rtos::unsafe::TaskState::Running) {
     return false;
   }
 
-  tcb.state = TaskState::Suspended;
+  tcb.state = rtos::unsafe::TaskState::Suspended;
 
   if (&tcb == current_tcb) {
     triggerContextSwitch();
@@ -127,30 +128,30 @@ bool TaskManager::suspend(Task &task) {
   return true;
 }
 
-bool TaskManager::resume(Task &task) {
-  CriticalGuard guard;
+bool rtos::TaskManager::resume(Task &task) {
+  rtos::CriticalGuard guard;
 
   if (!isRegistered(task)) {
     return false;
   }
 
-  TCB &tcb = *task.getTCB();
-  if (tcb.state != TaskState::Suspended) {
+  rtos::unsafe::TCB &tcb = *task.getTCB();
+  if (tcb.state != rtos::unsafe::TaskState::Suspended) {
     return false;
   }
   if (!priorityBitmap_.insertReady(&tcb)) {
     return false;
   }
 
-  tcb.state = TaskState::Ready;
+  tcb.state = rtos::unsafe::TaskState::Ready;
   return true;
 }
 
-bool TaskManager::isRegistered(const Task &task) const {
+bool rtos::TaskManager::isRegistered(const Task &task) const {
   return task.taskId_ < MAX_TASKS && tasks_[task.taskId_] == &task;
 }
 
-void TaskManager::triggerContextSwitch() {
+void rtos::TaskManager::triggerContextSwitch() {
   constexpr uint32_t SCB_ICSR_ADDR = 0xE000ED04UL;
   constexpr uint32_t PENDSVSET_BIT = (1UL << 28);
   *reinterpret_cast<volatile uint32_t *>(SCB_ICSR_ADDR) = PENDSVSET_BIT;

@@ -1,7 +1,20 @@
-#include "Task.h"
+#include "../../include/rtos/tasks.h"
 #include "../arch/systemConstants.h"
 
-Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
+extern "C" void task_trampoline(void* task_ptr) {
+  auto* task = static_cast<rtos::Task*>(task_ptr);
+
+  task->init();
+  task->Routine();
+  task->end();
+
+  task->getTCB()->state = rtos::unsafe::TaskState::Dormant; // temporary solution, should be handled by TaskManager
+  while (true) {
+    __asm__ volatile("wfi");
+  }
+}
+
+rtos::Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
            uint8_t priority)
     : tcb_{
           .stackPointer = nullptr,
@@ -9,16 +22,16 @@ Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
           .stackWords = stack_words,
           .priority = priority,
           .wakeTick = 0,
-          .state = TaskState::Dormant,
+          .state = rtos::unsafe::TaskState::Dormant,
           .next = nullptr,
           .prev = nullptr
       } {
   if (storage != nullptr) {
-    memPool.init(storage, TASK_MEMPOOL_BLOCK_SIZE, TASK_MEMPOOL_BLOCK_COUNT);
+    memPool_.init(storage, TASK_MEMPOOL_BLOCK_SIZE, TASK_MEMPOOL_BLOCK_COUNT);
   }
 }
 
-void Task::initStack() 
+void rtos::Task::initStack() 
 {
   if (tcb_.stackBase == nullptr || tcb_.stackWords == 0) {
     tcb_.stackPointer = nullptr;
@@ -46,19 +59,6 @@ void Task::initStack()
   tcb_.stackPointer = sp;
 }
 
-void *Task::alloc() { return memPool.allocate(); }
+void *rtos::Task::alloc() { return memPool_.allocate(); }
 
-void Task::free(void *ptr) { memPool.free(ptr); }
-
-extern "C" void task_trampoline(void* task_ptr) {
-  auto* task = static_cast<Task*>(task_ptr);
-
-  task->init();
-  task->Routine();
-  task->end();
-
-  task->getTCB()->state = TaskState::Dormant; // temporary solution, should be handled by TaskManager
-  while (true) {
-    __asm__ volatile("wfi");
-  }
-}
+void rtos::Task::free(void *ptr) { memPool_.free(ptr); }

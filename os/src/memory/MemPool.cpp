@@ -1,6 +1,6 @@
-#include "MemPool.h"
+#include "../../include/rtos/memory.h"
 
-void MemPool::init(void* storage, std::size_t blockSize, std::size_t blockCount) {
+void rtos::unsafe::MemPool::init(void* storage, std::size_t blockSize, std::size_t blockCount) {
     this->buffer = static_cast<uint8_t*>(storage);
     this->blockSize = blockSize;
     this->blockCount = blockCount;
@@ -17,7 +17,7 @@ void MemPool::init(void* storage, std::size_t blockSize, std::size_t blockCount)
     }
 }
 
-void* MemPool::allocate() {
+void* rtos::unsafe::MemPool::allocate() {
     if (freeListHead == nullptr) {
         return nullptr; // no free blocks available
     }
@@ -27,7 +27,7 @@ void* MemPool::allocate() {
     return allocatedBlock;
 }
 
-void MemPool::free(void* ptr) {
+void rtos::unsafe::MemPool::free(void* ptr) {
     if (ptr == nullptr) {
         return; // ignore null pointers
     }

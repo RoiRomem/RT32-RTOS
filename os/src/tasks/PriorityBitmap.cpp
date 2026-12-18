@@ -1,21 +1,21 @@
-#include "PriorityBitmap.h"
+#include "../../include/rtos/tasks.h"
 
-void PriorityBitmap::init() {
+void rtos::unsafe::PriorityBitmap::init() {
   bitmap_ = 0;
   for (auto &list : readyLists_) {
     list = nullptr;
   }
 }
 
-bool PriorityBitmap::insertReady(
-    TCB *task) 
+bool rtos::unsafe::PriorityBitmap::insertReady(
+    rtos::unsafe::TCB *task) 
     { 
        
       if (task == nullptr || task->priority >= PRIORITY_COUNT)
       {
         return false;
       }
-      TCB* curr = readyLists_[task->priority];
+      rtos::unsafe::TCB* curr = readyLists_[task->priority];
       
       task->prev = nullptr;
       task->next = curr;
@@ -28,13 +28,13 @@ bool PriorityBitmap::insertReady(
   return true;
 }
 
-bool PriorityBitmap::removeReady(TCB *task) 
+bool rtos::unsafe::PriorityBitmap::removeReady(rtos::unsafe::TCB *task) 
 {
   if (task == nullptr || task->priority >= PRIORITY_COUNT)
     return false;
 
-  TCB *prev = task->prev;
-  TCB *next = task->next;
+  rtos::unsafe::TCB *prev = task->prev;
+  rtos::unsafe::TCB *next = task->next;
 
   if (prev != nullptr)
     prev->next = next;
@@ -53,7 +53,7 @@ bool PriorityBitmap::removeReady(TCB *task)
   return true;
 }
 
-TCB* PriorityBitmap::getHighest()
+rtos::unsafe::TCB* rtos::unsafe::PriorityBitmap::getHighest()
 {
   if (bitmap_ == 0U) {
     return nullptr;
@@ -63,6 +63,6 @@ TCB* PriorityBitmap::getHighest()
   return readyLists_[highestPrio];
 }
 
-void PriorityBitmap::setBit(uint8_t priority) {bitmap_ |= (1UL << (31U - priority));}
+void rtos::unsafe::PriorityBitmap::setBit(uint8_t priority) {bitmap_ |= (1UL << (31U - priority));}
 
-void PriorityBitmap::clearBit(uint8_t priority) {bitmap_ &= ~(1UL << (31U - priority));}
+void rtos::unsafe::PriorityBitmap::clearBit(uint8_t priority) {bitmap_ &= ~(1UL << (31U - priority));}
