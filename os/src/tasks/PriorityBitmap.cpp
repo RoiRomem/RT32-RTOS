@@ -7,23 +7,63 @@ void rtos::unsafe::PriorityBitmap::init() {
   }
 }
 
-bool rtos::unsafe::PriorityBitmap::insertReady(
-    rtos::unsafe::TCB *task) 
-    { 
-       
-      if (task == nullptr || task->priority >= PRIORITY_COUNT)
-      {
-        return false;
-      }
-      rtos::unsafe::TCB* curr = readyLists_[task->priority];
-      
-      task->prev = nullptr;
-      task->next = curr;
-      if (curr != nullptr) 
-        curr->prev = task;
-      
-      readyLists_[task->priority] = task;
-      setBit(task->priority);
+bool rtos::unsafe::PriorityBitmap::insertReady(rtos::unsafe::TCB *task) {
+  if (task == nullptr || task->priority >= PRIORITY_COUNT) {
+    return false;
+  }
+  // Already linked in readyLists_[priority] (or guard against stale pointers)
+  if (task->state == rtos::unsafe::TaskState::Ready &&
+      (task->prev != nullptr || task->next != nullptr || readyLists_[task->priority] == task)) {
+    return true;
+  }
+
+  rtos::unsafe::TCB *curr = readyLists_[task->priority];
+
+  task->prev = nullptr;
+  task->next = curr;
+  if (curr != nullptr) {
+    curr->prev = task;
+  }
+
+  readyLists_[task->priority] = task;
+  task->state = rtos::unsafe::TaskState::Ready;
+  setBit(task->priority);
+
+  return true;
+}
+
+bool rtos::unsafe::PriorityBitmap::removeReady(rtos::unsafe::TCB *task) {
+  if (task == nullptr || task->priority >= PRIORITY_COUNT) {
+    return false;
+  }
+
+  rtos::unsafe::TCB *prev = task->prev;
+  rtos::unsafe::TCB *next = task->next;
+
+  if (prev != nullptr) 
+  {
+    prev->next = next;
+  } 
+  else 
+  {
+    if (readyLists_[task->priority] != task && next == nullptr) 
+    {
+      return false;
+    }
+    readyLists_[task->priority] = next;
+  }
+
+  if (next != nullptr) {
+    next->prev = prev;
+  }
+
+  task->prev = nullptr;
+  task->next = nullptr;
+
+  if (readyLists_[task->priority] == nullptr) 
+  {
+    clearBit(task->priority);
+  }
 
   return true;
 }
