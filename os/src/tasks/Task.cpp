@@ -14,6 +14,30 @@ extern "C" void task_trampoline(void* task_ptr) {
   }
 }
 
+extern "C" void rtos_start_systick_raw(uint32_t reload_ticks) 
+{
+  constexpr uint32_t SCB_SHPR3_ADDR = 0xE000ED20UL;
+  constexpr uint32_t SYST_CSR_ADDR   = 0xE000E010UL;
+  constexpr uint32_t SYST_RVR_ADDR   = 0xE000E014UL;
+  constexpr uint32_t SYST_CVR_ADDR   = 0xE000E018UL;
+
+  auto &shpr3 = *reinterpret_cast<volatile uint32_t *>(SCB_SHPR3_ADDR);
+
+  shpr3 = (shpr3 & ~0xFFFF0000UL) | (0xFFUL << 16) | (0xE0UL << 24);
+
+  auto &rvr = *reinterpret_cast<volatile uint32_t *>(SYST_RVR_ADDR);
+  auto &cvr = *reinterpret_cast<volatile uint32_t *>(SYST_CVR_ADDR);
+  auto &csr = *reinterpret_cast<volatile uint32_t *>(SYST_CSR_ADDR);
+
+  // making sure it wont underflows
+  if (reload_ticks == 0)
+    return;
+
+  rvr = (reload_ticks - 1U) & 0x00FFFFFFUL;
+  cvr = 0U;
+  csr = (1U << 0) | (1U << 1) | (1U << 2); // ENABLE | TICKINT | CLKSOURCE (CPU clock)
+}
+
 rtos::Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
            uint8_t priority)
     : tcb_{

@@ -24,6 +24,24 @@ void rtos::TaskManager::init() {
   registerTask(idleTask_);
 }
 
+extern "C" void rtos_start_systick_raw(uint32_t reload_ticks);
+extern "C" void rtos_launch_first_task(uint32_t *psp);
+
+void rtos::TaskManager::startScheduler(uint32_t reload_ticks) 
+{
+  __asm__ volatile("cpsid i");
+  get_next_tcb();
+
+  if (current_tcb == nullptr || current_tcb->stackPointer == nullptr)
+  {
+    __asm__ volatile("bkpt #0");
+    while (1) {}
+  }
+
+  rtos_start_systick_raw(reload_ticks);
+  rtos_launch_first_task(current_tcb->stackPointer);
+}
+
 bool rtos::TaskManager::registerTask(Task &task) {
   rtos::CriticalGuard guard;
 
@@ -87,23 +105,33 @@ bool rtos::TaskManager::deleteTask(Task &task) {
   return true;
 }
 
-void rtos::TaskManager::get_next_tcb() {
+void rtos::TaskManager::get_next_tcb() 
+{
   rtos::CriticalGuard guard;
 
   rtos::unsafe::TCB *outgoing = current_tcb;
-  if (outgoing != nullptr && outgoing->state == rtos::unsafe::TaskState::Running) {
-    outgoing->state = rtos::unsafe::TaskState::Ready;
+  if (outgoing != nullptr && outgoing->state == rtos::unsafe::TaskState::Running) 
+  {
     priorityBitmap_.insertReady(outgoing);
   }
 
   rtos::unsafe::TCB *next = priorityBitmap_.getHighest();
-  if (next != nullptr) {
+  if (next != nullptr) 
+  {
+    priorityBitmap_.removeReady(next);
     next->state = rtos::unsafe::TaskState::Running;
     current_tcb = next;
+    return;
   }
+
+  rtos::unsafe::TCB *idle = idleTask_.getTCB();
+  priorityBitmap_.removeReady(idle);
+  idle->state = rtos::unsafe::TaskState::Running;
+  current_tcb = idle;
 }
 
-bool rtos::TaskManager::suspend(Task &task) {
+bool rtos::TaskManager::suspend(Task &task) 
+{
   CriticalGuard guard;
 
   if (!isRegistered(task) || &task == &idleTask_) {
@@ -111,17 +139,68 @@ bool rtos::TaskManager::suspend(Task &task) {
   }
 
   rtos::unsafe::TCB &tcb = *task.getTCB();
-  if (tcb.state == rtos::unsafe::TaskState::Ready) {
-    if (!priorityBitmap_.removeReady(&tcb)) {
-      return false;
-    }
-  } else if (tcb.state != rtos::unsafe::TaskState::Running) {
+  if (tcb.state != rtos::unsafe::TaskState::Ready &&
+      tcb.state != rtos::unsafe::TaskState::Running) {
     return false;
   }
 
+  priorityBitmap_.removeReady(&tcb);
   tcb.state = rtos::unsafe::TaskState::Suspended;
 
-  if (&tcb == current_tcb) {
+  if (&tcb == current_tcb)
+  {
+    triggerContextSwitch();
+  }
+
+  return true;
+}
+
+void rtos::TaskManager::onTaskFinished(Task &task) {
+  {
+    CriticalGuard guard;
+
+    if (!isRegistered(task) || &task == &idleTask_)
+    {
+      return;
+    }
+
+    rtos::unsafe::TCB &tcb = *task.getTCB();
+    priorityBitmap_.removeReady(&tcb);
+    tcb.state = rtos::unsafe::TaskState::Dormant;
+    taskCount_--;
+
+    if (&tcb == current_tcb)
+    {
+      triggerContextSwitch();
+    }
+  }
+
+  // wait for pendSV to switch away, never return from task_trampoline
+  while (true) 
+  {
+    __asm__ volatile("wfi");
+  }
+}
+
+bool rtos::TaskManager::deleteTask(Task &task) 
+{
+  CriticalGuard guard;
+
+  if (!isRegistered(task) || &task == &idleTask_)
+  {
+    return false;
+  }
+
+  rtos::unsafe::TCB &tcb = *task.getTCB();
+  priorityBitmap_.removeReady(&tcb);
+  tcb.state = rtos::unsafe::TaskState::Dormant;
+
+  tasks_[task.taskId_] = nullptr;
+  task.taskId_ = MAX_TASKS;
+  --taskCount_;
+
+  if (&tcb == current_tcb)
+  {
     triggerContextSwitch();
   }
 

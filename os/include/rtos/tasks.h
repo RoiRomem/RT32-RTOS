@@ -97,8 +97,10 @@ class TaskManager {
 public:
   static constexpr std::size_t MAX_TASKS = 32;
   static constexpr uint8_t IDLE_PRIORITY = 31;
+  static constexpr unsigned int IDLE_STACK_WORDS = 256;
 
   void init();
+  void startScheduler(uint32_t reload_ticks);
   bool registerTask(Task& task);
   bool deleteTask(Task& task);
 
@@ -106,12 +108,15 @@ public:
 
   bool suspend(Task& task);
   bool resume(Task& task);
+  void onTaskFinished(Task& task);
 
 private:
   Task* tasks_[MAX_TASKS]{};
   std::size_t taskCount_ = 0;
   unsafe::PriorityBitmap priorityBitmap_{};
-  unsafe::IdleTask idleTask_{nullptr, nullptr, 256, IDLE_PRIORITY};
+
+  alignas(8) uint32_t idleStack_[IDLE_STACK_WORDS]{};
+  unsafe::IdleTask idleTask_{nullptr, idleStack_, IDLE_STACK_WORDS, IDLE_PRIORITY};
 
   bool isRegistered(const Task& task) const;
   static void triggerContextSwitch();
