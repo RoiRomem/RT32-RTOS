@@ -29,6 +29,10 @@ extern "C" void rtos_start_systick_raw(uint32_t reload_ticks)
   auto &cvr = *reinterpret_cast<volatile uint32_t *>(SYST_CVR_ADDR);
   auto &csr = *reinterpret_cast<volatile uint32_t *>(SYST_CSR_ADDR);
 
+  // making sure it wont underflows
+  if (reload_ticks == 0)
+    return;
+
   rvr = (reload_ticks - 1U) & 0x00FFFFFFUL;
   cvr = 0U;
   csr = (1U << 0) | (1U << 1) | (1U << 2); // ENABLE | TICKINT | CLKSOURCE (CPU clock)

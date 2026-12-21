@@ -167,6 +167,7 @@ void rtos::TaskManager::onTaskFinished(Task &task) {
     rtos::unsafe::TCB &tcb = *task.getTCB();
     priorityBitmap_.removeReady(&tcb);
     tcb.state = rtos::unsafe::TaskState::Dormant;
+    taskCount_--;
 
     if (&tcb == current_tcb)
     {

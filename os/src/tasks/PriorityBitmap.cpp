@@ -33,17 +33,14 @@ bool rtos::unsafe::PriorityBitmap::insertReady(rtos::unsafe::TCB *task) {
 }
 
 bool rtos::unsafe::PriorityBitmap::removeReady(rtos::unsafe::TCB *task) {
-  if (task == nullptr || task->priority >= PRIORITY_COUNT) {
+  if (task == nullptr || task->priority >= PRIORITY_COUNT)
     return false;
-  }
 
   rtos::unsafe::TCB *prev = task->prev;
   rtos::unsafe::TCB *next = task->next;
 
   if (prev != nullptr) 
-  {
     prev->next = next;
-  } 
   else 
   {
     if (readyLists_[task->priority] != task && next == nullptr) 
@@ -53,9 +50,8 @@ bool rtos::unsafe::PriorityBitmap::removeReady(rtos::unsafe::TCB *task) {
     readyLists_[task->priority] = next;
   }
 
-  if (next != nullptr) {
+  if (next != nullptr)
     next->prev = prev;
-  }
 
   task->prev = nullptr;
   task->next = nullptr;
@@ -64,31 +60,6 @@ bool rtos::unsafe::PriorityBitmap::removeReady(rtos::unsafe::TCB *task) {
   {
     clearBit(task->priority);
   }
-
-  return true;
-}
-
-bool rtos::unsafe::PriorityBitmap::removeReady(rtos::unsafe::TCB *task) 
-{
-  if (task == nullptr || task->priority >= PRIORITY_COUNT)
-    return false;
-
-  rtos::unsafe::TCB *prev = task->prev;
-  rtos::unsafe::TCB *next = task->next;
-
-  if (prev != nullptr)
-    prev->next = next;
-  else
-    readyLists_[task->priority] = next;
-
-  if (next != nullptr)
-    next->prev = prev;
-
-  task->prev = nullptr;
-  task->next = nullptr;
-
-  if (readyLists_[task->priority] == nullptr)
-    clearBit(task->priority);
 
   return true;
 }

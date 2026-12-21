@@ -52,6 +52,9 @@ halt_system:
   bkpt #0 @ stops execution if debugger is attached
   b halt_system
 
+/*
+shouldnt be used be used to jump directly to arbitrary C functions with multiple arguments.
+*/
 .global rtos_launch_first_task
 .align 2
 .thumb_func
