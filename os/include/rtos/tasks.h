@@ -3,16 +3,17 @@
 #include <cstddef>
 #include <cstdint>
 
-// Replace with your real MemPool header if Task keeps MemPool by value:
-// #include "../../src/memory/MemPool.h"
-class MemPool;
-
 namespace rtos {
 
 class Task;
+template <std::size_t StackWords = 256>
+class StaticTask;
 class TaskManager;
 
 namespace unsafe {
+
+class IdleTask;
+class RawTask;
 
 enum class TaskState : uint8_t {
   Dormant,
@@ -23,8 +24,8 @@ enum class TaskState : uint8_t {
 };
 
 struct TCB {
-  uint32_t* stackPointer = nullptr; // saved PSP (top of task stack)
-  uint32_t* stackBase = nullptr;    // base of task stack
+  uint32_t* stackPointer = nullptr; /* saved PSP (top of task stack) */
+  uint32_t* stackBase = nullptr;    /* base of task stack */
   std::size_t stackWords = 0;
   uint8_t priority = 0;
   uint32_t wakeTick = 0;
@@ -45,17 +46,26 @@ public:
 private:
   uint32_t bitmap_ = 0;
   TCB* readyLists_[PRIORITY_COUNT]{};
+  TCB* readyListsTail_[PRIORITY_COUNT]{};
 
   void setBit(uint8_t priority);
   void clearBit(uint8_t priority);
 };
 
-} // namespace unsafe
+template <std::size_t StackWords>
+struct StackStorage {
+  static_assert(StackWords >= 18, "Task stack must be at least 18 words");
+  alignas(8) uint32_t buf[StackWords]; /* no {} so ctor skips redundant zeroing */
+};
+
+} /* namespace unsafe */
 
 class Task {
 public:
-  Task(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority = 1);
   virtual ~Task() = default;
+
+  Task(const Task&) = delete;
+  Task& operator=(const Task&) = delete;
 
   virtual void init() {}
   virtual void Routine() = 0;
@@ -71,18 +81,44 @@ protected:
   void free(void* ptr);
 
 private:
+  Task(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority = 1);
+
   unsafe::MemPool memPool_{};
   unsafe::TCB tcb_{};
-  uint32_t taskId_{0};
+  uint32_t taskId_{0xFFFFFFFFU}; /* unregistered sentinel */
 
+  template <std::size_t>
+  friend class StaticTask;
+  friend class unsafe::IdleTask;
+  friend class unsafe::RawTask;
   friend class TaskManager;
+};
+
+/*
+ * task with its own compile-time sized, 8-byte aligned stack.
+ * StackStorage must come before Task so buf exists before Task's ctor runs.
+ */
+template <std::size_t StackWords>
+class StaticTask : private unsafe::StackStorage<StackWords>, public Task {
+public:
+  explicit StaticTask(uint8_t priority = 1, void* storage = nullptr)
+      : Task(storage, this->buf, StackWords, priority) {}
 };
 
 namespace unsafe {
 
+/* explicit opt-in for manual stack buffers (CCMRAM, MPU regions, arenas, etc.) */
+class RawTask : public Task {
+public:
+  RawTask(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority = 1)
+      : Task(storage, stack_buf, stack_words, priority) {}
+};
+
 class IdleTask final : public rtos::Task {
 public:
-  using Task::Task;
+  /* explicit public ctor: using Task::Task would stay private */
+  IdleTask(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority)
+      : Task(storage, stack_buf, stack_words, priority) {}
 
   void Routine() override {
     while (true) {
@@ -91,7 +127,7 @@ public:
   }
 };
 
-} // namespace unsafe
+} /* namespace unsafe */
 
 class TaskManager {
 public:
@@ -124,4 +160,4 @@ private:
 
 extern TaskManager task_manager;
 
-} // namespace rtos
+} /* namespace rtos */

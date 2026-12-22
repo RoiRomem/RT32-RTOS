@@ -2,15 +2,17 @@
 #include "../../include/rtos/sync.h"
 #include <cstddef>
 
-static_assert(offsetof(rtos::unsafe::TCB, stackPointer) == 0, "TCB::stackPointer must be at offset 0 for PendSV_Handler");
+static_assert(offsetof(rtos::unsafe::TCB, stackPointer) == 0,
+              "TCB::stackPointer must be at offset 0 for PendSV_Handler");
 
+namespace rtos {
 rtos::TaskManager task_manager;
-
+}
 extern "C" {
   rtos::unsafe::TCB *current_tcb = nullptr;
 
   void get_next_tcb() {
-    task_manager.get_next_tcb();
+    rtos::task_manager.get_next_tcb();
   }
 }
 
@@ -27,13 +29,11 @@ void rtos::TaskManager::init() {
 extern "C" void rtos_start_systick_raw(uint32_t reload_ticks);
 extern "C" void rtos_launch_first_task(uint32_t *psp);
 
-void rtos::TaskManager::startScheduler(uint32_t reload_ticks) 
-{
+void rtos::TaskManager::startScheduler(uint32_t reload_ticks) {
   __asm__ volatile("cpsid i");
   get_next_tcb();
 
-  if (current_tcb == nullptr || current_tcb->stackPointer == nullptr)
-  {
+  if (current_tcb == nullptr || current_tcb->stackPointer == nullptr) {
     __asm__ volatile("bkpt #0");
     while (1) {}
   }
@@ -46,6 +46,11 @@ bool rtos::TaskManager::registerTask(Task &task) {
   rtos::CriticalGuard guard;
 
   if (taskCount_ >= MAX_TASKS || isRegistered(task)) {
+    return false;
+  }
+
+  rtos::unsafe::TCB *tcbPtr = task.getTCB();
+  if (tcbPtr == nullptr) {
     return false;
   }
 
@@ -64,13 +69,13 @@ bool rtos::TaskManager::registerTask(Task &task) {
   tasks_[slot] = &task;
   ++taskCount_;
 
-  rtos::unsafe::TCB &tcb = *task.getTCB();
+  rtos::unsafe::TCB &tcb = *tcbPtr;
   task.initStack();
   tcb.state = rtos::unsafe::TaskState::Ready;
   if (!priorityBitmap_.insertReady(&tcb)) {
     --taskCount_;
     tasks_[slot] = nullptr;
-    task.taskId_ = 0;
+    task.taskId_ = MAX_TASKS;
     tcb.state = rtos::unsafe::TaskState::Dormant;
     return false;
   }
@@ -95,7 +100,7 @@ bool rtos::TaskManager::deleteTask(Task &task) {
 
   tcb.state = rtos::unsafe::TaskState::Dormant;
   tasks_[task.taskId_] = nullptr;
-  task.taskId_ = 0;
+  task.taskId_ = MAX_TASKS;
   --taskCount_;
 
   if (&tcb == current_tcb) {
@@ -105,19 +110,17 @@ bool rtos::TaskManager::deleteTask(Task &task) {
   return true;
 }
 
-void rtos::TaskManager::get_next_tcb() 
-{
+void rtos::TaskManager::get_next_tcb() {
   rtos::CriticalGuard guard;
 
   rtos::unsafe::TCB *outgoing = current_tcb;
-  if (outgoing != nullptr && outgoing->state == rtos::unsafe::TaskState::Running) 
-  {
+  if (outgoing != nullptr && outgoing->state == rtos::unsafe::TaskState::Running) {
+    outgoing->state = rtos::unsafe::TaskState::Ready;
     priorityBitmap_.insertReady(outgoing);
   }
 
   rtos::unsafe::TCB *next = priorityBitmap_.getHighest();
-  if (next != nullptr) 
-  {
+  if (next != nullptr) {
     priorityBitmap_.removeReady(next);
     next->state = rtos::unsafe::TaskState::Running;
     current_tcb = next;
@@ -125,14 +128,15 @@ void rtos::TaskManager::get_next_tcb()
   }
 
   rtos::unsafe::TCB *idle = idleTask_.getTCB();
-  priorityBitmap_.removeReady(idle);
+  if (idle->state == rtos::unsafe::TaskState::Ready) {
+    priorityBitmap_.removeReady(idle);
+  }
   idle->state = rtos::unsafe::TaskState::Running;
   current_tcb = idle;
 }
 
-bool rtos::TaskManager::suspend(Task &task) 
-{
-  CriticalGuard guard;
+bool rtos::TaskManager::suspend(Task &task) {
+  rtos::CriticalGuard guard;
 
   if (!isRegistered(task) || &task == &idleTask_) {
     return false;
@@ -144,11 +148,12 @@ bool rtos::TaskManager::suspend(Task &task)
     return false;
   }
 
-  priorityBitmap_.removeReady(&tcb);
+  if (tcb.state == rtos::unsafe::TaskState::Ready) {
+    priorityBitmap_.removeReady(&tcb);
+  }
   tcb.state = rtos::unsafe::TaskState::Suspended;
 
-  if (&tcb == current_tcb)
-  {
+  if (&tcb == current_tcb) {
     triggerContextSwitch();
   }
 
@@ -156,55 +161,39 @@ bool rtos::TaskManager::suspend(Task &task)
 }
 
 void rtos::TaskManager::onTaskFinished(Task &task) {
+  bool isCurrent = false;
   {
-    CriticalGuard guard;
+    rtos::CriticalGuard guard;
 
-    if (!isRegistered(task) || &task == &idleTask_)
-    {
+    if (!isRegistered(task) || &task == &idleTask_) {
       return;
     }
 
     rtos::unsafe::TCB &tcb = *task.getTCB();
-    priorityBitmap_.removeReady(&tcb);
-    tcb.state = rtos::unsafe::TaskState::Dormant;
-    taskCount_--;
+    if (tcb.state == rtos::unsafe::TaskState::Ready) {
+      priorityBitmap_.removeReady(&tcb);
+    } else {
+      tcb.prev = nullptr;
+      tcb.next = nullptr;
+    }
 
-    if (&tcb == current_tcb)
-    {
+    tcb.state = rtos::unsafe::TaskState::Dormant;
+    tasks_[task.taskId_] = nullptr;
+    task.taskId_ = MAX_TASKS;
+    --taskCount_;
+
+    isCurrent = (&tcb == current_tcb);
+    if (isCurrent) {
       triggerContextSwitch();
     }
   }
 
-  // wait for pendSV to switch away, never return from task_trampoline
-  while (true) 
-  {
-    __asm__ volatile("wfi");
+  if (isCurrent) {
+    // wait for pendSV to switch away, never return from task_trampoline
+    while (true) {
+      __asm__ volatile("wfi");
+    }
   }
-}
-
-bool rtos::TaskManager::deleteTask(Task &task) 
-{
-  CriticalGuard guard;
-
-  if (!isRegistered(task) || &task == &idleTask_)
-  {
-    return false;
-  }
-
-  rtos::unsafe::TCB &tcb = *task.getTCB();
-  priorityBitmap_.removeReady(&tcb);
-  tcb.state = rtos::unsafe::TaskState::Dormant;
-
-  tasks_[task.taskId_] = nullptr;
-  task.taskId_ = MAX_TASKS;
-  --taskCount_;
-
-  if (&tcb == current_tcb)
-  {
-    triggerContextSwitch();
-  }
-
-  return true;
 }
 
 bool rtos::TaskManager::resume(Task &task) {
@@ -218,11 +207,13 @@ bool rtos::TaskManager::resume(Task &task) {
   if (tcb.state != rtos::unsafe::TaskState::Suspended) {
     return false;
   }
+
+  tcb.state = rtos::unsafe::TaskState::Ready;
   if (!priorityBitmap_.insertReady(&tcb)) {
+    tcb.state = rtos::unsafe::TaskState::Suspended;
     return false;
   }
 
-  tcb.state = rtos::unsafe::TaskState::Ready;
   return true;
 }
 
@@ -234,4 +225,6 @@ void rtos::TaskManager::triggerContextSwitch() {
   constexpr uint32_t SCB_ICSR_ADDR = 0xE000ED04UL;
   constexpr uint32_t PENDSVSET_BIT = (1UL << 28);
   *reinterpret_cast<volatile uint32_t *>(SCB_ICSR_ADDR) = PENDSVSET_BIT;
+  __asm__ volatile("dsb" ::: "memory");
+  __asm__ volatile("isb");
 }
