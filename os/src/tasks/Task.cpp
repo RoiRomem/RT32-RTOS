@@ -8,10 +8,7 @@ extern "C" void task_trampoline(void* task_ptr) {
   task->Routine();
   task->end();
 
-  task->getTCB()->state = rtos::unsafe::TaskState::Dormant; // temporary solution, should be handled by TaskManager
-  while (true) {
-    __asm__ volatile("wfi");
-  }
+  rtos::task_manager.onTaskFinished(*task);
 }
 
 extern "C" void rtos_start_systick_raw(uint32_t reload_ticks) 
