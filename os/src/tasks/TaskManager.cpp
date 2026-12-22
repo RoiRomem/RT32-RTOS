@@ -5,13 +5,14 @@
 static_assert(offsetof(rtos::unsafe::TCB, stackPointer) == 0,
               "TCB::stackPointer must be at offset 0 for PendSV_Handler");
 
+namespace rtos {
 rtos::TaskManager task_manager;
-
+}
 extern "C" {
   rtos::unsafe::TCB *current_tcb = nullptr;
 
   void get_next_tcb() {
-    task_manager.get_next_tcb();
+    rtos::task_manager.get_next_tcb();
   }
 }
 

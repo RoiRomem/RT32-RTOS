@@ -7,9 +7,6 @@
 extern "C" void __libc_init_array(void);
 // extern "C" void* __dso_handle __attribute__((weak)) = nullptr;
 
-// make sure rtos.h (or tasks.h) exposes: extern rtos::TaskManager task_manager;
-extern rtos::TaskManager task_manager;
-
 extern "C" {
 void _init() {}
 void _fini() {}
@@ -55,7 +52,7 @@ extern "C" void kernel_boot() {
                          GLOBAL_MEMPOOL_BLOCK_COUNT);
 
   // init scheduler state and register idleTask_ before user registers tasks
-  task_manager.init();
+  rtos::task_manager.init();
 
   rtos::debug_printf("OS Kernel Initialized Successfully!\n");
 
@@ -65,7 +62,7 @@ extern "C" void kernel_boot() {
     rtos::debug_printf("Starting Scheduler...\n");
 
     constexpr uint32_t SYSTICK_RELOAD_TICKS = 15999U;
-    task_manager.startScheduler(SYSTICK_RELOAD_TICKS);
+    rtos::task_manager.startScheduler(SYSTICK_RELOAD_TICKS);
   }
 
   // we only reach here if rtos_app_main failed or startScheduler unexpectedly returned
