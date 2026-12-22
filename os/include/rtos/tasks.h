@@ -46,6 +46,7 @@ public:
 private:
   uint32_t bitmap_ = 0;
   TCB* readyLists_[PRIORITY_COUNT]{};
+  TCB* readyListsTail_[PRIORITY_COUNT]{};
 
   void setBit(uint8_t priority);
   void clearBit(uint8_t priority);

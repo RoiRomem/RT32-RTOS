@@ -1,7 +1,7 @@
 #include "../os/include/rtos.h"
 #include <cstdint>
 
-#define TEST_LIFECYCLE 0
+#define TEST_LIFECYCLE 1
 
 /* .data check: confirms Reset_Handler copy_loop copied initialized globals from
  * Flash */
