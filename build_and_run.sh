@@ -4,6 +4,7 @@ set -euo pipefail
 CPU_FLAGS=(
     -mcpu=cortex-m4
     -mthumb
+    -mfloat-abi=soft
     -O0
     -g
     -ffreestanding
@@ -41,10 +42,14 @@ if [ "${#CPP_APP_SOURCES[@]}" -eq 0 ]; then
 fi
 
 rm -rf build/os build/app build/dist
+rm -f build/rt32.a build/firmware.elf
 mkdir -p build/os build/app build/dist/include
 
 # Stage public headers only (keeps os/src internals out of app's include path)
 cp -r os/include/rtos build/dist/include/
+if [ -f os/include/rtos.h ]; then
+    cp os/include/rtos.h build/dist/include/
+fi
 
 echo "🔨 Building rt32.a..."
 OS_OBJS=()

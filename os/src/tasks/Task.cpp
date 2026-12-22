@@ -29,8 +29,8 @@ extern "C" void rtos_start_systick_raw(uint32_t reload_ticks)
   auto &cvr = *reinterpret_cast<volatile uint32_t *>(SYST_CVR_ADDR);
   auto &csr = *reinterpret_cast<volatile uint32_t *>(SYST_CSR_ADDR);
 
-  // making sure it wont underflows
-  if (reload_ticks == 0)
+  // reject 0 (underflow), 1 (rvr = 0 disables reload), and values over 24-bit max (wrap)
+  if (reload_ticks < 2U || reload_ticks > 0x01000000UL)
     return;
 
   rvr = (reload_ticks - 1U) & 0x00FFFFFFUL;
@@ -57,7 +57,7 @@ rtos::Task::Task(void *storage, uint32_t *stack_buf, std::size_t stack_words,
 
 void rtos::Task::initStack() 
 {
-  if (tcb_.stackBase == nullptr || tcb_.stackWords == 0) {
+  if (tcb_.stackBase == nullptr || tcb_.stackWords < 18) {
     tcb_.stackPointer = nullptr;
     return;
   }
