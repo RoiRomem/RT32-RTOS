@@ -1,93 +1,48 @@
-# RTOS
+# RT32-rtos
 
+`RT32-rtos` is a lightweight, freestanding C++ real-time operating system targeting ARM Cortex-M4 microcontrollers (configured for STM32F4 and tested under Renode emulation).
 
+## Development Conventions & Rules
 
-## Getting started
+### 1. Public API Declarations (`os/include/rtos/`) & Header Isolation
+- **All User-Accessible Declarations Live in `os/include/rtos/`**: Any OS symbol, class, function, or type intended to be used by application code (`app/`) must be declared in a header inside `os/include/rtos/` (e.g., `tasks.h`, `sync.h`, `memory.h`, `util.h`), with its implementation placed under `os/src/`.
+- **Build-Enforced Separation**: `build_and_run.sh` stages only `os/include/rtos` into `build/dist/include/` and compiles `app/` solely against `-Ibuild/dist/include`, keeping `os/src/` completely out of the application's include path.
+- **No `os/src/` Includes in Public Headers**: Headers in `os/include/rtos/` must never `#include` anything from `os/src/`, because internal headers are not copied into `build/dist/include/` and will break application compilation. If a public class holds an internal type by value (such as `Task` holding `MemPool`), that type's declaration must also live in `os/include/rtos/` (inside `rtos::unsafe`).
+- **Kernel-Only Code Stays in `os/src/`**: Internal definitions, hardware constants, and low-level helpers (such as `system.h`, `systemConstants.h`, and `hardfaultdebug.h`) belong strictly in `os/src/`. Application code must include public headers via `<rtos/...>` and must never bypass header isolation using relative paths into `os/src/`.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+### 2. `rtos::unsafe` Namespace
+- Low-level kernel primitives that must be visible in `os/include/rtos/` for layout or header-dependency reasons (`TCB`, `MemPool`, `CriticalSection`, `PriorityBitmap`, `IdleTask`) are placed in `rtos::unsafe`.
+- Application code must not access `rtos::unsafe` directly; always use the safe public wrappers instead:
+  - Use `rtos::CriticalGuard` instead of `rtos::unsafe::CriticalSection`.
+  - Use `rtos::Task` (`alloc`/`free`) or `rtos::alloc`/`rtos::free` instead of `rtos::unsafe::MemPool`.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### 3. Freestanding C++ Constraints
+All kernel and application code is compiled without a hosted C++ runtime (`-ffreestanding -nostartfiles --specs=nosys.specs`). The following features are disabled and must not be used:
+- C++ exceptions (`-fno-exceptions`)
+- RTTI / `dynamic_cast` / `typeid` (`-fno-rtti`)
+- Thread-safe local static initialization (`-fno-threadsafe-statics`)
+- Standard heap allocation (`new` / `malloc`) in kernel code—all kernel structures and pools use static or caller-provided storage.
 
-## Add your files
+### 4. Boot Sequence & Entry Point
+- User applications must implement `int rtos_app_main()` rather than `main()`.
+- `Reset_Handler` (`startup.s`) handles `.data` relocation, `.bss` zeroing, and `0xDEADBEEF` stack watermarking before calling `kernel_boot()` (`system.cpp`), which runs global C++ constructors (`__libc_init_array`), initializes the global memory pool, and invokes `rtos_app_main()`.
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+### 5. Critical Sections & Concurrency
+- Always use stack-scoped RAII locking via `rtos::CriticalGuard` when modifying shared kernel state (e.g., `TaskManager`, memory pools).
+- Do not call `CriticalSection::enterCritical()` / `exitCritical()` manually unless implementing core primitives where RAII scoping is not possible.
+- Critical sections are nestable; interrupts (`PRIMASK`) are only restored when the outermost guard exits.
 
-```
-cd existing_repo
-git remote add origin https://gitlab.com/RoiRomem/rtos.git
-git branch -M main
-git push -uf origin main
-```
+### 6. Architecture & Scheduler ABI Rules
+- **TCB Layout**: `TCB::stackPointer` must remain the first member (`offsetof(TCB, stackPointer) == 0`). `PendSV_Handler` (`pendsv.s`) and `contextSwitch.s` rely on this fixed offset, enforced by a `static_assert` in `TaskManager.cpp`.
+- **Stack Separation & Alignment**:
+  - Kernel boot and interrupt/exception handlers run on **MSP**.
+  - Tasks run in Thread mode using **PSP** (`EXC_RETURN = 0xFFFFFFFD`).
+  - Task stacks and exception stack frames must maintain **8-byte alignment** per ARM AAPCS requirements.
+- **Priority Numbering**: Lower numerical value means higher priority (`0` is highest; `31` is reserved for `TaskManager::IDLE_PRIORITY`).
 
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.com/RoiRomem/rtos/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### 7. Naming & Code Style
+- **Types (`class` / `struct` / `enum class`)**: `PascalCase` (e.g., `TaskManager`, `PriorityBitmap`, `TaskState`).
+- **Functions & Methods**: `camelCase` (e.g., `registerTask`, `insertReady`, `initStack`), except C/assembly ABI symbols (`kernel_boot`, `rtos_app_main`, `get_next_tcb`, `task_trampoline`, `PendSV_Handler`).
+- **Private Member Variables**: Trailing underscore (`taskCount_`, `bitmap_`, `tcb_`, `id_`).
+- **Constants**: `UPPER_SNAKE_CASE` (`MAX_TASKS`, `IDLE_PRIORITY`, `GLOBAL_MEMPOOL_BLOCK_SIZE`).
+- **C/Assembly Interop**: Functions shared between C++ and assembly must use `extern "C"` linkage to avoid name mangling.
