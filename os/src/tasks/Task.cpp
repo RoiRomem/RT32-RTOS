@@ -83,3 +83,7 @@ void rtos::Task::initStack()
 void *rtos::Task::alloc() { return memPool_.allocate(); }
 
 void rtos::Task::free(void *ptr) { memPool_.free(ptr); }
+
+void rtos::Task::yield() {
+  rtos::TaskManager::triggerContextSwitch();
+}
