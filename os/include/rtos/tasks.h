@@ -79,6 +79,7 @@ public:
 protected:
   void* alloc();
   void free(void* ptr);
+  void yield();
 
 private:
   Task(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority = 1);
@@ -145,6 +146,7 @@ public:
   bool suspend(Task& task);
   bool resume(Task& task);
   void onTaskFinished(Task& task);
+  static void triggerContextSwitch();
 
 private:
   Task* tasks_[MAX_TASKS]{};
@@ -155,7 +157,6 @@ private:
   unsafe::IdleTask idleTask_{nullptr, idleStack_, IDLE_STACK_WORDS, IDLE_PRIORITY};
 
   bool isRegistered(const Task& task) const;
-  static void triggerContextSwitch();
 };
 
 extern TaskManager task_manager;
