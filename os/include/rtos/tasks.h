@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
+extern "C" void wake_expired_tasks();
+
 namespace rtos {
 
 class Task;
@@ -82,6 +84,7 @@ protected:
   void* alloc();
   void free(void* ptr);
   void yield();
+  void sleep(uint32_t ticks);
 
 private:
   Task(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority = 1);
@@ -147,6 +150,7 @@ public:
 
   bool suspend(Task& task);
   bool resume(Task& task);
+  void sleepCurrent(uint32_t ticks);
   void onTaskFinished(Task& task);
   static void triggerContextSwitch();
 
@@ -156,11 +160,17 @@ private:
   Task* tasks_[MAX_TASKS]{};
   std::size_t taskCount_ = 0;
   unsafe::PriorityBitmap priorityBitmap_{};
+  rtos::unsafe::TCB *sleepListHead_ = nullptr;
 
   alignas(8) uint32_t idleStack_[IDLE_STACK_WORDS]{};
   unsafe::IdleTask idleTask_{nullptr, idleStack_, IDLE_STACK_WORDS, IDLE_PRIORITY};
 
   bool isRegistered(const Task& task) const;
+  void addToSleepList(rtos::unsafe::TCB *tcb);
+  void removeFromSleepList(rtos::unsafe::TCB *tcb);
+  void wakeExpiredTasks();
+
+  friend void ::wake_expired_tasks();
 };
 
 extern TaskManager task_manager;

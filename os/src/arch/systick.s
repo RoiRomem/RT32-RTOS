@@ -3,6 +3,7 @@
 .thumb
 
 .extern rtos_check_timers
+.extern wake_expired_tasks
 .extern needs_context_switch @ bool needs_context_switch()
 
 .global SysTick_Handler
@@ -13,6 +14,8 @@
 SysTick_Handler:
   push {r3, lr}
   bl rtos_check_timers
+
+  bl wake_expired_tasks
 
   bl needs_context_switch
   cbz r0, skip_context_switch

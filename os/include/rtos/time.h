@@ -2,7 +2,7 @@
 #include <cstdint>
 
 #ifndef RTOS_MAX_TIMERS
-#define RTOS_MAX_TIMER 16
+#define RTOS_MAX_TIMERS 16
 #endif
 
 extern "C" void rtos_check_timers();
@@ -84,13 +84,18 @@ private:
   void checkTimers(uint32_t currentTick) {
     for (auto &timer : timers_) {
       if (!timer.isActive()) {
-        continue;
         timer.checkAndUpdate(currentTick);
+        continue;
       }
     }
   }
 
   friend void ::rtos_check_timers();
 };
+
+inline rtos::TimerManager<RTOS_MAX_TIMERS> timer_manager;
+namespace unsafe {
+inline volatile uint32_t gTickCount = 0;
+}
 
 }; // namespace rtos
