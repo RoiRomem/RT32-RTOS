@@ -41,7 +41,9 @@ public:
   void init();
   bool insertReady(TCB* task);
   bool removeReady(TCB* task);
-  TCB* getHighest();
+  TCB* getHighest() const;
+
+  bool isAlone() const;
 
 private:
   uint32_t bitmap_ = 0;
@@ -147,6 +149,8 @@ public:
   bool resume(Task& task);
   void onTaskFinished(Task& task);
   static void triggerContextSwitch();
+
+  bool isOneTask();
 
 private:
   Task* tasks_[MAX_TASKS]{};

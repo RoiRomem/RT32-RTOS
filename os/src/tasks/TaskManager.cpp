@@ -14,6 +14,10 @@ extern "C" {
   void get_next_tcb() {
     rtos::task_manager.get_next_tcb();
   }
+
+  bool needs_context_switch() {
+    return !rtos::task_manager.isOneTask();
+  }
 }
 
 void rtos::TaskManager::init() {
@@ -227,4 +231,8 @@ void rtos::TaskManager::triggerContextSwitch() {
   *reinterpret_cast<volatile uint32_t *>(SCB_ICSR_ADDR) = PENDSVSET_BIT;
   __asm__ volatile("dsb" ::: "memory");
   __asm__ volatile("isb");
+}
+
+bool rtos::TaskManager::isOneTask() {
+  return priorityBitmap_.isAlone();
 }

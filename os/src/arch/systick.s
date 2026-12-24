@@ -2,7 +2,8 @@
 .cpu cortex-m4
 .thumb
 
-.global rtos_check_timers
+.extern rtos_check_timers
+.extern needs_context_switch @ bool needs_context_switch()
 
 .global SysTick_Handler
 .align 2
@@ -10,13 +11,18 @@
 .type SysTick_Handler, %function
 
 SysTick_Handler:
-  push {lr}
+  push {r3, lr}
   bl rtos_check_timers
 
-  @ TODO: add conditional entry to this, because if we have 1 task we can save some cycles by not doing a context switch
+  bl needs_context_switch
+  cbz r0, skip_context_switch
+
   @ set PendSV to pending to trigger a context switch
   ldr r0, =0xE000ED04         @ ICSR register address
   ldr r1, =(1 << 28)          @ PENDSVSET bit mask
   str r1, [r0]                @ Set PendSV to pending
   dsb                         @ ensure write completes before exception exit
+
+  skip_context_switch:
+  pop {r3, lr}
   bx lr
