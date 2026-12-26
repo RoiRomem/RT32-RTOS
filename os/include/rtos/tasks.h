@@ -150,7 +150,6 @@ public:
 
   bool suspend(Task& task);
   bool resume(Task& task);
-  void sleepCurrent(uint32_t ticks);
   void onTaskFinished(Task& task);
   static void triggerContextSwitch();
 
@@ -169,8 +168,10 @@ private:
   void addToSleepList(rtos::unsafe::TCB *tcb);
   void removeFromSleepList(rtos::unsafe::TCB *tcb);
   void wakeExpiredTasks();
+  void sleepCurrent(uint32_t ticks);
 
   friend void ::wake_expired_tasks();
+  friend Task;
 };
 
 extern TaskManager task_manager;

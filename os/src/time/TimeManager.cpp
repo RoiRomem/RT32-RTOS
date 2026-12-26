@@ -1,4 +1,3 @@
-#pragma once
 #include "../../include/rtos/time.h"
 
 extern "C" void rtos_check_timers() {
