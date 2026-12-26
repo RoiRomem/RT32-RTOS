@@ -1,5 +1,6 @@
 #include "../../include/rtos/tasks.h"
 #include "../../include/rtos/sync.h"
+#include "../../include/rtos/time.h"
 #include <cstddef>
 
 static_assert(offsetof(rtos::unsafe::TCB, stackPointer) == 0,
@@ -13,6 +14,14 @@ extern "C" {
 
   void get_next_tcb() {
     rtos::task_manager.get_next_tcb();
+  }
+
+  bool needs_context_switch() {
+    return !rtos::task_manager.isOneTask();
+  }
+
+  void wake_expired_tasks() {
+    rtos::task_manager.wakeExpiredTasks();
   }
 }
 
@@ -160,6 +169,26 @@ bool rtos::TaskManager::suspend(Task &task) {
   return true;
 }
 
+void rtos::TaskManager::sleepCurrent(uint32_t ticks) {
+  if (ticks == 0U) {
+    triggerContextSwitch();
+    return;
+  }
+
+  unsafe::CriticalSection cs;
+  if (current_tcb == nullptr) {
+    return;
+  }
+
+  current_tcb->wakeTick = unsafe::gTickCount + ticks;
+  current_tcb->state = unsafe::TaskState::Blocked; // Reuse Blocked
+
+  priorityBitmap_.removeReady(current_tcb);
+  addToSleepList(current_tcb);
+
+  triggerContextSwitch();
+}
+
 void rtos::TaskManager::onTaskFinished(Task &task) {
   bool isCurrent = false;
   {
@@ -227,4 +256,49 @@ void rtos::TaskManager::triggerContextSwitch() {
   *reinterpret_cast<volatile uint32_t *>(SCB_ICSR_ADDR) = PENDSVSET_BIT;
   __asm__ volatile("dsb" ::: "memory");
   __asm__ volatile("isb");
+}
+
+bool rtos::TaskManager::isOneTask() {
+  return priorityBitmap_.isAlone();
+}
+
+void rtos::TaskManager::addToSleepList(rtos::unsafe::TCB *tcb) {
+  tcb->prev = nullptr;
+  tcb->next = sleepListHead_;
+  if (sleepListHead_ != nullptr) {
+    sleepListHead_->prev = tcb;
+  }
+  sleepListHead_ = tcb;
+}
+
+void rtos::TaskManager::removeFromSleepList(rtos::unsafe::TCB *tcb) {
+if (tcb->prev != nullptr) {
+    tcb->prev->next = tcb->next;
+  } else {
+    sleepListHead_ = tcb->next;
+  }
+
+  if (tcb->next != nullptr) {
+    tcb->next->prev = tcb->prev;
+  }
+
+  tcb->prev = nullptr;
+  tcb->next = nullptr;
+}
+
+void rtos::TaskManager::wakeExpiredTasks() {
+  CriticalGuard cs;
+
+  rtos::unsafe::TCB *tcb = sleepListHead_;
+  while (tcb != nullptr) {
+    auto *next = tcb->next;
+
+    if (unsafe::gTickCount - tcb->wakeTick >= 0) {
+      removeFromSleepList(tcb);
+      tcb->state = rtos::unsafe::TaskState::Ready;
+      priorityBitmap_.insertReady(tcb);
+    }
+
+    tcb = next;
+  }
 }

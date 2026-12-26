@@ -87,3 +87,7 @@ void rtos::Task::free(void *ptr) { memPool_.free(ptr); }
 void rtos::Task::yield() {
   rtos::TaskManager::triggerContextSwitch();
 }
+
+void rtos::Task::sleep(uint32_t ticks) {
+  rtos::task_manager.sleepCurrent(ticks);
+}

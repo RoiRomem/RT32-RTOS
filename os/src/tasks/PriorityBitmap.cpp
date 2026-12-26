@@ -80,13 +80,20 @@ bool rtos::unsafe::PriorityBitmap::removeReady(rtos::unsafe::TCB *task) {
   return true;
 }
 
-rtos::unsafe::TCB *rtos::unsafe::PriorityBitmap::getHighest() {
+rtos::unsafe::TCB *rtos::unsafe::PriorityBitmap::getHighest() const {
   if (bitmap_ == 0U) {
     return nullptr;
   }
 
   const uint8_t highestPrio = static_cast<uint8_t>(__builtin_clz(bitmap_));
   return readyLists_[highestPrio];
+}
+
+bool rtos::unsafe::PriorityBitmap::isAlone() const {
+  // this checks if there's more than 1 bit set
+  if ((bitmap_ & (bitmap_ - 1)) != 0 && bitmap_ != 0) 
+    return false;
+  return getHighest() == nullptr;
 }
 
 void rtos::unsafe::PriorityBitmap::setBit(uint8_t priority) {
