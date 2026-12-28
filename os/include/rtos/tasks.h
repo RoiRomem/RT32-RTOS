@@ -148,6 +148,7 @@ public:
 
   void get_next_tcb();
 
+  bool setPriority(Task& task, uint8_t newPrio);
   bool suspend(Task& task);
   bool resume(Task& task);
   void onTaskFinished(Task& task);
