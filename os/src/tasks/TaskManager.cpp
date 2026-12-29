@@ -146,7 +146,7 @@ void rtos::TaskManager::get_next_tcb() {
 
 bool rtos::TaskManager::setPriority(Task &task, uint8_t newPrio)
 {
-  if (newPrio > MAX_PRIORITY || !isRegistered(task))
+  if (newPrio > MIN_PRIORITY || !isRegistered(task))
     return false;
   
   rtos::CriticalGuard guard;

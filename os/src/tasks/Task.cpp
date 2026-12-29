@@ -92,7 +92,7 @@ void rtos::Task::sleep(uint32_t ticks) {
   rtos::task_manager.sleepCurrent(ticks);
 }
 
-bool rtos::Task::setPrio(uint8_t prio)
+bool rtos::Task::setPriority(uint8_t prio)
 {
   return rtos::task_manager.setPriority(*this, prio);
 }

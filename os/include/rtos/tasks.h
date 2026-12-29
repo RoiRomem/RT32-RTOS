@@ -85,7 +85,7 @@ protected:
   void free(void* ptr);
   void yield();
   void sleep(uint32_t ticks);
-  bool setPrio(uint8_t prio);
+  bool setPriority(uint8_t prio);
 
 private:
   Task(void* storage, uint32_t* stack_buf, std::size_t stack_words, uint8_t priority = 1);
@@ -141,7 +141,7 @@ public:
   static constexpr std::size_t MAX_TASKS = 32;
   static constexpr uint8_t IDLE_PRIORITY = 31;
   static constexpr unsigned int IDLE_STACK_WORDS = 256;
-  static constexpr uint8_t MAX_PRIORITY = 31;
+  static constexpr uint8_t MIN_PRIORITY = 31;
 
   void init();
   void startScheduler(uint32_t reload_ticks);
