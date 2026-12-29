@@ -146,8 +146,7 @@ void rtos::TaskManager::get_next_tcb() {
 
 bool rtos::TaskManager::setPriority(Task &task, uint8_t newPrio)
 {
-  // i wanted to say min Prio but it didnt want to create a new prio const
-  if (newPrio > IDLE_PRIORITY || !isRegistered(task))
+  if (newPrio > MAX_PRIORITY || !isRegistered(task))
     return false;
   
   rtos::CriticalGuard guard;
