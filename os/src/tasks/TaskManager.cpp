@@ -144,29 +144,64 @@ void rtos::TaskManager::get_next_tcb() {
   current_tcb = idle;
 }
 
-bool rtos::TaskManager::suspend(Task &task) {
+bool rtos::TaskManager::setPriority(Task &task, uint8_t newPrio)
+{
+  if (newPrio > MIN_PRIORITY || !isRegistered(task))
+    return false;
+  
   rtos::CriticalGuard guard;
 
-  if (!isRegistered(task) || &task == &idleTask_) {
-    return false;
+  unsafe::TCB* tcb = task.getTCB();
+  if (tcb->priority == newPrio)
+    // nothing to change
+    return true;
+  
+  if (tcb->state == unsafe::TaskState::Ready)
+  {
+    priorityBitmap_.removeReady(tcb);
+  }
+  tcb->priority = newPrio;
+  if (tcb->state == unsafe::TaskState::Ready)
+  {
+    priorityBitmap_.insertReady(tcb);
   }
 
-  rtos::unsafe::TCB &tcb = *task.getTCB();
-  if (tcb.state != rtos::unsafe::TaskState::Ready &&
-      tcb.state != rtos::unsafe::TaskState::Running) {
-    return false;
-  }
-
-  if (tcb.state == rtos::unsafe::TaskState::Ready) {
-    priorityBitmap_.removeReady(&tcb);
-  }
-  tcb.state = rtos::unsafe::TaskState::Suspended;
-
-  if (&tcb == current_tcb) {
+  if (tcb->state == unsafe::TaskState::Running || (current_tcb != nullptr) && (newPrio < current_tcb->priority))
+  {
     triggerContextSwitch();
   }
 
   return true;
+}
+
+bool rtos::TaskManager::suspend(Task &task)
+{
+    rtos::CriticalGuard guard;
+
+    if (!isRegistered(task) || &task == &idleTask_)
+    {
+        return false;
+    }
+
+    rtos::unsafe::TCB &tcb = *task.getTCB();
+    if (tcb.state != rtos::unsafe::TaskState::Ready &&
+        tcb.state != rtos::unsafe::TaskState::Running)
+    {
+        return false;
+    }
+
+    if (tcb.state == rtos::unsafe::TaskState::Ready)
+    {
+        priorityBitmap_.removeReady(&tcb);
+    }
+    tcb.state = rtos::unsafe::TaskState::Suspended;
+
+    if (&tcb == current_tcb)
+    {
+        triggerContextSwitch();
+    }
+
+    return true;
 }
 
 void rtos::TaskManager::sleepCurrent(uint32_t ticks) {
