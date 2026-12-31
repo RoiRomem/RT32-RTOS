@@ -1,5 +1,6 @@
 #pragma once
 #include "memory.h"
+#include "sync.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -165,6 +166,7 @@ private:
   unsafe::IdleTask idleTask_{nullptr, idleStack_, IDLE_STACK_WORDS, IDLE_PRIORITY};
 
   bool isRegistered(const Task& task) const;
+  bool blockTask(unsafe::TCB& task) const;
   void addToSleepList(rtos::unsafe::TCB *tcb);
   void removeFromSleepList(rtos::unsafe::TCB *tcb);
   void wakeExpiredTasks();
@@ -172,6 +174,7 @@ private:
 
   friend void ::wake_expired_tasks();
   friend Task;
+  friend EventGroup;
 };
 
 extern TaskManager task_manager;
