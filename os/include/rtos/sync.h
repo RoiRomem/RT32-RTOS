@@ -36,8 +36,8 @@ public:
 
 class EventGroup {
 private:
-    uint32_t bitmask;
-    unsafe::TCB* waitHead;
+    uint32_t bitmask_;
+    unsafe::TCB* waitHead_;
 
 public:
     void set(uint32_t mask);
