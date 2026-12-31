@@ -1,6 +1,6 @@
 /* This is a synchronization header for the rtos. it connects user code into the
  * rtos */
-#pragma once
+#pragma once    
 #include <cstdint>
 #include <type_traits>
 
@@ -33,6 +33,7 @@ public:
     CriticalGuard();
     ~CriticalGuard();
 };
+
 
 class EventGroup {
 private:

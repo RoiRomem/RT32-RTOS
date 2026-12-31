@@ -33,6 +33,10 @@ struct TCB {
   uint8_t priority = 0;
   uint32_t wakeTick = 0;
   TaskState state = TaskState::Dormant;
+  uint32_t waitMask = 0U;
+  bool waitAll = false;
+  bool clearOnExit = false;
+  uint32_t waitResult = 0U;
   TCB* next = nullptr;
   TCB* prev = nullptr;
 };
