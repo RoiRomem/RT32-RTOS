@@ -294,6 +294,7 @@ bool rtos::TaskManager::blockTask(unsafe::TCB& task) const {
   task.state = rtos::unsafe::TaskState::Blocked;
 
   triggerContextSwitch();
+  return true;
 }
 
 void rtos::TaskManager::triggerContextSwitch() {
