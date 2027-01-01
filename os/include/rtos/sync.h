@@ -59,6 +59,8 @@ private:
   unsafe::TCB *waitHead_;
 
   void insertIntoWaitList(unsafe::TCB *tcb);
+  static void onSemaphoreTimeout(void *arg);
+  void removeFromWaitList(unsafe::TCB* tcb);
 
 public:
   static constexpr BinaryTag binary{};
@@ -67,8 +69,8 @@ public:
   constexpr Semaphore(BinaryTag, uint32_t initial = 0);
   constexpr Semaphore(CountingTag, uint32_t max_count, uint32_t initial = 0);
 
-  void wait();
-  void wait(uint32_t timeout_ticks);
+  bool wait();
+  bool wait(uint32_t timeout_ticks);
   void signal();
 };
 }; // namespace rtos

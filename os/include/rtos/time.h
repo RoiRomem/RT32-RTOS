@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 #ifndef RTOS_MAX_TIMERS
@@ -9,22 +10,28 @@ extern "C" void rtos_check_timers();
 
 namespace rtos {
 
-using TimerCallback = void (*)();
+using TimerCallback = void (*)(void *arg);
+
 namespace unsafe {
 class SoftwareTimer {
 public:
   SoftwareTimer() = default;
 
   void start(uint32_t currentTick, uint32_t period, bool periodic,
-             TimerCallback cb) {
+             TimerCallback cb, void *arg = nullptr) {
     periodTicks_ = period;
     expirationTick_ = currentTick + period;
     autoReload_ = periodic;
     callback_ = cb;
+    arg_ = arg;
     active_ = true;
   }
 
-  void stop() { active_ = false; }
+  void stop() {
+    active_ = false;
+    callback_ = nullptr;
+    arg_ = nullptr;
+  }
 
   void checkAndUpdate(uint32_t currentTick) {
     if (!active_) {
@@ -32,14 +39,18 @@ public:
     }
 
     if (static_cast<int32_t>(currentTick - expirationTick_) >= 0) {
+      // Save callback and arg locally in case the callback restarts/stops this timer
+      TimerCallback cb = callback_;
+      void *arg = arg_;
+
       if (autoReload_) {
         expirationTick_ += periodTicks_;
       } else {
         active_ = false;
       }
 
-      if (callback_ != nullptr) {
-        callback_();
+      if (cb != nullptr) {
+        cb(arg);
       }
     }
   }
@@ -54,22 +65,32 @@ private:
   bool autoReload_ = false;
   bool active_ = false;
   TimerCallback callback_ = nullptr;
+  void *arg_ = nullptr;
 };
-}; // namespace unsafe
+
+inline volatile uint32_t gTickCount = 0;
+} // namespace unsafe
 
 using TimerHandle = std::size_t;
 
 template <std::size_t MaxTimers> class TimerManager {
 public:
+  static constexpr TimerHandle kInvalidHandle = static_cast<TimerHandle>(-1);
+
   TimerHandle startTimer(uint32_t period, bool autoReload, TimerCallback cb,
-                         uint32_t currentTick) {
+                         void *arg = nullptr) {
+    return startTimer(period, autoReload, cb, arg, unsafe::gTickCount);
+  }
+
+  TimerHandle startTimer(uint32_t period, bool autoReload, TimerCallback cb,
+                         void *arg, uint32_t currentTick) {
     for (std::size_t i = 0; i < MaxTimers; ++i) {
       if (!timers_[i].isActive()) {
-        timers_[i].start(currentTick, period, autoReload, cb);
+        timers_[i].start(currentTick, period, autoReload, cb, arg);
         return i;
       }
     }
-    return static_cast<TimerHandle>(-1);
+    return kInvalidHandle;
   }
 
   void stopTimer(TimerHandle handle) {
@@ -83,9 +104,8 @@ private:
 
   void checkTimers(uint32_t currentTick) {
     for (auto &timer : timers_) {
-      if (!timer.isActive()) {
+      if (timer.isActive()) {
         timer.checkAndUpdate(currentTick);
-        continue;
       }
     }
   }
@@ -94,8 +114,5 @@ private:
 };
 
 inline rtos::TimerManager<RTOS_MAX_TIMERS> timer_manager;
-namespace unsafe {
-inline volatile uint32_t gTickCount = 0;
-}
 
-}; // namespace rtos
+} // namespace rtos

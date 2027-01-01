@@ -37,6 +37,7 @@ struct TCB {
   bool waitAll = false;
   bool clearOnExit = false;
   uint32_t waitResult = 0U;
+  bool doneWaiting = false;
   TCB* next = nullptr;
   TCB* prev = nullptr;
 };
