@@ -177,12 +177,14 @@ private:
   void removeFromSleepList(rtos::unsafe::TCB *tcb);
   void wakeExpiredTasks();
   void sleepCurrent(uint32_t ticks);
+  void wakeTask(unsafe::TCB* tcb);
 
   bool setPriority(Task& task, uint8_t newPrio);
 
   friend void ::wake_expired_tasks();
   friend Task;
   friend EventGroup;
+  friend Semaphore;
 };
 
 extern TaskManager task_manager;

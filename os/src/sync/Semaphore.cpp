@@ -46,5 +46,25 @@ void rtos::Semaphore::wait(uint32_t timeout_ticks) {
 }
 
 void rtos::Semaphore::signal() {
-    // todo: implement signal logic
+  CriticalGuard guard;
+
+  if (waitHead_ != nullptr) {
+    // oldest task is the tail
+    auto *tcb = waitHead_->prev;
+
+    if (tcb == waitHead_) {
+      waitHead_ = nullptr;
+    } else {
+      // unlink the tail
+      tcb->prev->next = tcb->next;
+      tcb->next->prev = tcb->prev;
+    }
+
+    task_manager.wakeTask(tcb);
+    TaskManager::triggerContextSwitch();
+  } else {
+    if (count_ < maxCount_) {
+      ++count_;
+    }
+  }
 }

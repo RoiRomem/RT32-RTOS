@@ -222,6 +222,10 @@ void rtos::TaskManager::sleepCurrent(uint32_t ticks) {
 
   triggerContextSwitch();
 }
+void rtos::TaskManager::wakeTask(unsafe::TCB *tcb) {
+  tcb->state = rtos::unsafe::TaskState::Ready;
+  priorityBitmap_.insertReady(tcb);
+}
 
 void rtos::TaskManager::onTaskFinished(Task &task) {
   bool isCurrent = false;
@@ -342,8 +346,7 @@ void rtos::TaskManager::wakeExpiredTasks() {
 
     if (static_cast<int32_t>(unsafe::gTickCount - tcb->wakeTick) >= 0) {
       removeFromSleepList(tcb);
-      tcb->state = rtos::unsafe::TaskState::Ready;
-      priorityBitmap_.insertReady(tcb);
+      wakeTask(tcb);
     }
 
     tcb = next;
