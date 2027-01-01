@@ -1,5 +1,6 @@
 #pragma once
 #include "memory.h"
+#include "sync.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -32,6 +33,10 @@ struct TCB {
   uint8_t priority = 0;
   uint32_t wakeTick = 0;
   TaskState state = TaskState::Dormant;
+  uint32_t waitMask = 0U;
+  bool waitAll = false;
+  bool clearOnExit = false;
+  uint32_t waitResult = 0U;
   TCB* next = nullptr;
   TCB* prev = nullptr;
 };
@@ -167,6 +172,7 @@ private:
   unsafe::IdleTask idleTask_{nullptr, idleStack_, IDLE_STACK_WORDS, IDLE_PRIORITY};
 
   bool isRegistered(const Task& task) const;
+  bool blockTask(unsafe::TCB& task) const;
   void addToSleepList(rtos::unsafe::TCB *tcb);
   void removeFromSleepList(rtos::unsafe::TCB *tcb);
   void wakeExpiredTasks();
@@ -176,6 +182,7 @@ private:
 
   friend void ::wake_expired_tasks();
   friend Task;
+  friend EventGroup;
 };
 
 extern TaskManager task_manager;

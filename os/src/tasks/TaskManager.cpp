@@ -216,9 +216,8 @@ void rtos::TaskManager::sleepCurrent(uint32_t ticks) {
   }
 
   current_tcb->wakeTick = unsafe::gTickCount + ticks;
-  current_tcb->state = unsafe::TaskState::Blocked; // Reuse Blocked
+  current_tcb->state = unsafe::TaskState::Blocked; // reuse Blocked
 
-  priorityBitmap_.removeReady(current_tcb);
   addToSleepList(current_tcb);
 
   triggerContextSwitch();
@@ -285,6 +284,18 @@ bool rtos::TaskManager::isRegistered(const Task &task) const {
   return task.taskId_ < MAX_TASKS && tasks_[task.taskId_] == &task;
 }
 
+bool rtos::TaskManager::blockTask(unsafe::TCB& task) const {
+  rtos::CriticalGuard guard;
+
+  if (task.state != rtos::unsafe::TaskState::Running) {
+    return false;
+  }
+
+  task.state = rtos::unsafe::TaskState::Blocked;
+
+  triggerContextSwitch();
+}
+
 void rtos::TaskManager::triggerContextSwitch() {
   constexpr uint32_t SCB_ICSR_ADDR = 0xE000ED04UL;
   constexpr uint32_t PENDSVSET_BIT = (1UL << 28);
@@ -328,7 +339,7 @@ void rtos::TaskManager::wakeExpiredTasks() {
   while (tcb != nullptr) {
     auto *next = tcb->next;
 
-    if (unsafe::gTickCount - tcb->wakeTick >= 0) {
+    if (static_cast<int32_t>(unsafe::gTickCount - tcb->wakeTick) >= 0) {
       removeFromSleepList(tcb);
       tcb->state = rtos::unsafe::TaskState::Ready;
       priorityBitmap_.insertReady(tcb);

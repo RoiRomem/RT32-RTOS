@@ -1,10 +1,13 @@
 /* This is a synchronization header for the rtos. it connects user code into the
  * rtos */
-#pragma once
+#pragma once    
 #include <cstdint>
+#include <type_traits>
 
 namespace rtos {
 namespace unsafe {
+struct TCB;
+
 typedef uint32_t CriticalSectionId;
 
 // critical sections shouldn't be used as a standalone unless you have a good reason to do so. Use CriticalGuard instead for stack based RAII critical sections.
@@ -29,5 +32,17 @@ private:
 public:
     CriticalGuard();
     ~CriticalGuard();
+};
+
+
+class EventGroup {
+private:
+    uint32_t bitmask_;
+    unsafe::TCB* waitHead_;
+
+public:
+    void set(uint32_t mask);
+    void setBit(bool value, uint8_t index);
+    uint32_t waitBits(uint32_t mask, bool waitAll = true, bool clearOnExit = false);
 };
 }; // namespace rtos
